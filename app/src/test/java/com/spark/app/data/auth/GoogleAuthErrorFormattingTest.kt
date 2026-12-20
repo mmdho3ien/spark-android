@@ -1,5 +1,6 @@
 package com.spark.app.data.auth
 
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialCustomException
 import androidx.credentials.exceptions.NoCredentialException
 import org.junit.Assert.assertEquals
@@ -48,6 +49,62 @@ class GoogleAuthErrorFormattingTest {
         )
         assertEquals(
             "No Google credential returned. (NoCredentialException)",
+            formatted,
+        )
+    }
+
+    @Test
+    fun `debug includes Play Services reason for GetCredentialCancellationException`() {
+        val error = GetCredentialCancellationException("[28444] Developer console is not set up correctly.")
+        val formatted = formatErrorMessage(
+            userMessage = "Sign-in cancelled. Tap below to try again.",
+            error = error,
+            isDebug = true,
+        )
+        assertEquals(
+            "Sign-in cancelled. Tap below to try again. (GetCredentialCancellationException: [28444] Developer console is not set up correctly.)",
+            formatted,
+        )
+    }
+
+    @Test
+    fun `debug includes code 16 message for GetCredentialCancellationException`() {
+        val error = GetCredentialCancellationException("[16] Account reauth failed.")
+        val formatted = formatErrorMessage(
+            userMessage = "Sign-in cancelled. Tap below to try again.",
+            error = error,
+            isDebug = true,
+        )
+        assertEquals(
+            "Sign-in cancelled. Tap below to try again. (GetCredentialCancellationException: [16] Account reauth failed.)",
+            formatted,
+        )
+    }
+
+    @Test
+    fun `debug includes class name when GetCredentialCancellationException has no message`() {
+        val error = GetCredentialCancellationException(null)
+        val formatted = formatErrorMessage(
+            userMessage = "Sign-in cancelled. Tap below to try again.",
+            error = error,
+            isDebug = true,
+        )
+        assertEquals(
+            "Sign-in cancelled. Tap below to try again. (GetCredentialCancellationException)",
+            formatted,
+        )
+    }
+
+    @Test
+    fun `release hides diagnostic detail for GetCredentialCancellationException`() {
+        val error = GetCredentialCancellationException("[28444] Developer console is not set up correctly.")
+        val formatted = formatErrorMessage(
+            userMessage = "Sign-in cancelled. Tap below to try again.",
+            error = error,
+            isDebug = false,
+        )
+        assertEquals(
+            "Sign-in cancelled. Tap below to try again.",
             formatted,
         )
     }

@@ -1,6 +1,8 @@
 package com.spark.app.data.auth
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -53,9 +55,16 @@ class GoogleAuthManager @Inject constructor(
             )
         }
 
+        val activity = activityContext.findActivity()
+            ?: return Result.failure(
+                IllegalStateException(
+                    "Google Sign-In requires an Activity context (received ${activityContext.javaClass.simpleName}).",
+                ),
+            )
+
         return try {
             val idToken = requestGoogleIdToken(
-                activityContext = activityContext,
+                activity = activity,
                 webClientId = webClientId,
             )
             val firebaseCredential = GoogleAuthProvider.getCredential(idToken, null)
@@ -67,8 +76,13 @@ class GoogleAuthManager @Inject constructor(
             Result.success(user)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: GetCredentialCancellationException) {
-            Result.failure(IllegalStateException("Sign-in cancelled. Tap below to try again."))
+        } catch (e: GetCredentialCancellationException) {
+            Result.failure(
+                IllegalStateException(
+                    formatErrorMessage("Sign-in cancelled. Tap below to try again.", e),
+                    e,
+                ),
+            )
         } catch (e: NoCredentialException) {
             val userMessage = if (BuildConfig.DEBUG) {
                 "No Google credential returned."
@@ -108,11 +122,11 @@ class GoogleAuthManager @Inject constructor(
     }
 
     private suspend fun requestGoogleIdToken(
-        activityContext: Context,
+        activity: Activity,
         webClientId: String,
     ): String {
         val response = credentialManager.getCredential(
-            context = activityContext,
+            context = activity,
             request = buildSignInWithGoogleRequest(webClientId = webClientId),
         )
 
@@ -127,11 +141,21 @@ class GoogleAuthManager @Inject constructor(
     }
 
     private fun buildSignInWithGoogleRequest(webClientId: String): GetCredentialRequest {
+        // Omit nonce when exchanging the ID token via Firebase GoogleAuthProvider.getCredential(idToken, null).
         val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
 
         return GetCredentialRequest.Builder()
             .addCredentialOption(signInWithGoogleOption)
             .build()
+    }
+
+    private fun Context.findActivity(): Activity? {
+        var current: Context? = this
+        while (current is ContextWrapper) {
+            if (current is Activity) return current
+            current = current.baseContext
+        }
+        return current as? Activity
     }
 
     private fun FirebaseUser.toAuthUser(): AuthUser = AuthUser(
@@ -148,9 +172,18 @@ internal fun formatErrorMessage(
     isDebug: Boolean = BuildConfig.DEBUG,
 ): String {
     if (!isDebug) return userMessage
-    val detail = error.localizedMessage?.takeIf { it.isNotBlank() }
-        ?: (error as? GetCredentialException)?.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+    val credentialErrorMessage = (error as? GetCredentialException)
+        ?.errorMessage
+        ?.toString()
+        ?.takeIf { it.isNotBlank() }
+    val exceptionMessage = error.localizedMessage?.takeIf { it.isNotBlank() }
         ?: error.message?.takeIf { it.isNotBlank() }
+    val detail = when {
+        credentialErrorMessage != null &&
+            exceptionMessage != null &&
+            credentialErrorMessage != exceptionMessage -> "$credentialErrorMessage | $exceptionMessage"
+        else -> credentialErrorMessage ?: exceptionMessage
+    }
     val diagnostic = if (detail != null) {
         "${error.javaClass.simpleName}: $detail"
     } else {
