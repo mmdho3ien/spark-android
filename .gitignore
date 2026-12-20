@@ -1,0 +1,26 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration
+local.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Firebase credentials (keep local secrets out of git)
+google-services.json
+
+# OS / Misc
+.DS_Store
+Thumbs.db
+*.hprof
+*.jks
+*.keystore

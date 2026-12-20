@@ -5,7 +5,7 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
 ---
 
 ## Phase 1: Project Foundation & Custom Design System
-- [ ] **T1.1 — Project & Dependencies Setup**
+- [x] **T1.1 — Project & Dependencies Setup**
   - Initialize Kotlin Android project (`minSdk = 26`, `targetSdk = 35`) with Jetpack Compose Foundation, Navigation Compose, Hilt, Coroutines, DataStore, WorkManager, Jetpack Glance, Firebase BOM (`firebase-auth`, `firebase-firestore`), and Credential Manager.
   - Configure `Barlow Condensed` (700/800/900) and `Plus Jakarta Sans` (500/600/700) font resources in `res/font/`.
   - **Done when:** Clean Gradle sync & empty dark `#0B0B14` activity launches edge-to-edge with dark status/nav bars.
