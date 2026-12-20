@@ -1,6 +1,7 @@
 package com.spark.app.data.repository
 
 import com.spark.app.domain.repository.DailyLogRepository
+import com.spark.app.domain.repository.DayRolloverExecutor
 import com.spark.app.domain.repository.GamificationRepository
 import com.spark.app.domain.repository.ProjectRepository
 import com.spark.app.domain.repository.RoutineRepository
@@ -58,4 +59,10 @@ abstract class RepositoryModule {
     abstract fun bindGamificationRepository(
         impl: FirestoreGamificationRepository,
     ): GamificationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindDayRolloverExecutor(
+        impl: FirestoreDayRolloverExecutor,
+    ): DayRolloverExecutor
 }

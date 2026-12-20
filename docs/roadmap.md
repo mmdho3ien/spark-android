@@ -37,14 +37,14 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
   - Enable Firestore offline persistence with unlimited cache size.
   - Define all Kotlin domain models and Firestore DTO mappers specified in `docs/ARCHITECTURE.md`.
   - **Done when:** Repositories expose reactive `Flow<T>` streams that work offline and sync on reconnect.
-- [ ] **T2.3 — Gamification Pure Domain Engines + Unit Tests**
+- [x] **T2.3 — Gamification Pure Domain Engines + Unit Tests**
   - Implement `StreakEngine` (`Spark`: 50% + 30m; `Blaze`: 80% with min 3 tasks + 90m; 7-day freeze rewards; cap 3).
   - Implement `RoutineEngine` (0 daily XP, milestone XP at 14/30/60d, shared routine freeze wallet cap 3).
   - Implement `XpRankEngine` (rank ladder, 2x XP booster logic).
   - Implement `WeeklyQuestEngine` (hidden pool, 3 tiers, 1x reroll, chest & freeze-to-booster overflow).
   - Implement `AchievementEngine` (all 8-tier achievements).
   - **Done when:** Unit test suite verifies every edge case (including `< 3` tasks Blaze floor, `3/3` freeze chest overflow, and routine 0 daily XP).
-- [ ] **T2.4 — Idempotent Day Rollover Coordinator**
+- [x] **T2.4 — Idempotent Day Rollover Coordinator**
   - Implement `DayRolloverCoordinator` running on app launch/date change using atomic Firestore `WriteBatch` for missed day freeze consumption, routine reset, exam `AWAITING_SCORE` transitions, and Monday quest rotation.
   - **Done when:** Simulating date jumps accurately rolls over streaks, routines, exams, and weekly quests without double-applying changes.
 
