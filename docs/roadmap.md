@@ -29,7 +29,7 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
 ---
 
 ## Phase 2: Authentication, Cloud Firestore & Domain Engines
-- [ ] **T2.1 — Firebase Auth (One-Tap Google Sign-In)**
+- [x] **T2.1 — Firebase Auth (One-Tap Google Sign-In)**
   - Implement `GoogleAuthManager` via Credential Manager + `FirebaseAuth`.
   - Build clean dark `AuthScreen` featuring `SparkMascot`, Spark condensed branding, and a single `PrimaryPillButton` ("Continue with Google").
   - **Done when:** User signs in with Google, session persists across restarts, and initial `UserProfileDoc` is provisioned in Firestore.

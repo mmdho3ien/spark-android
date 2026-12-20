@@ -6,22 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.spark.app.core.designsystem.DesignSystemShowcaseScreen
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.feedback.FeedbackController
-import com.spark.app.data.local.SparkPreferencesDataStore
+import com.spark.app.navigation.SparkNavHost
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    @Inject
-    lateinit var preferencesDataStore: SparkPreferencesDataStore
 
     @Inject
     lateinit var feedbackController: FeedbackController
@@ -35,25 +27,8 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            val hapticsEnabled by preferencesDataStore.hapticsEnabled.collectAsStateWithLifecycle(
-                initialValue = true,
-            )
-            val soundEnabled by preferencesDataStore.soundEnabled.collectAsStateWithLifecycle(
-                initialValue = true,
-            )
-            val scope = rememberCoroutineScope()
-
             SparkTheme(feedbackController = feedbackController) {
-                DesignSystemShowcaseScreen(
-                    hapticsEnabled = hapticsEnabled,
-                    soundEnabled = soundEnabled,
-                    onHapticsChanged = { enabled ->
-                        scope.launch { preferencesDataStore.setHapticsEnabled(enabled) }
-                    },
-                    onSoundChanged = { enabled ->
-                        scope.launch { preferencesDataStore.setSoundEnabled(enabled) }
-                    },
-                )
+                SparkNavHost()
             }
         }
     }

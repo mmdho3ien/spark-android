@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:150565140525:android:1c2b28b8354517054320a4",
         "android_client_info": {
-          "package_name": "Com.spark.app"
+          "package_name": "com.spark.app"
         }
       },
       "oauth_client": [

@@ -1,0 +1,23 @@
+package com.spark.app.navigation
+
+import kotlinx.serialization.Serializable
+
+/**
+ * Type-safe Kotlin Serialization navigation destinations for Spark.
+ */
+sealed interface SparkRoute
+
+@Serializable
+data object AuthRoute : SparkRoute
+
+@Serializable
+data object TodayRoute : SparkRoute
+
+@Serializable
+data object StudyRoute : SparkRoute
+
+@Serializable
+data object ProjectsRoute : SparkRoute
+
+@Serializable
+data object ProgressRoute : SparkRoute
