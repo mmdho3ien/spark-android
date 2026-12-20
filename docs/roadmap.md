@@ -68,20 +68,20 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
 ---
 
 ## Phase 4: Study & School Hub + Focus Timer
-- [ ] **T4.1 — Books & Fast Chapter Creation**
+- [x] **T4.1 — Books & Fast Chapter Creation**
   - Build `Study` tab segmented pill switcher (`Exams`, `Homework`, `Books`).
   - Build `AddBookSheet` (Name + 6-color palette picker + `DrumWheelPicker` for chapter count `1..30` → auto-generates `Chapter 1..N`) and optional inline chapter renaming.
   - **Done when:** User creates a 12-chapter book in under 5 seconds and sees all chapters generated.
-- [ ] **T4.2 — Homework Tracker with `+ Today` Shortcut**
+- [x] **T4.2 — Homework Tracker with `+ Today` Shortcut**
   - Build sub-5s `AddHomeworkSheet` (Book color pills + Title + `Today`/`Tomorrow`/`Custom` deadline chips).
   - Add one-tap `+ Today` button on each homework card pushing a linked `TodayTaskDoc`.
   - **Done when:** Checking off the homework in `Today` marks it done in `Study -> Homework` and awards XP.
-- [ ] **T4.3 — Exam Engine (3-Stage Mastery & Readiness Pulse)**
+- [x] **T4.3 — Exam Engine (3-Stage Mastery & Readiness Pulse)**
   - Build `AddExamSheet` (Select Book → multi-select chapter chips → pick Exam Date).
   - Build `ExamDetailScreen` displaying Readiness Pulse badge and chapter cards with interactive 3-stage mastery (`Read`, `Practice`, `Review`).
   - Build stage-selector modal when tapping `+ Today` on an exam chapter (`Read` / `Practice` / `Review`).
   - **Done when:** Completing an exam stage from `Today` automatically fills that exact stage in the Exam Detail view.
-- [ ] **T4.4 — Awaiting Score & `1–20` Grade Logger**
+- [x] **T4.4 — Awaiting Score & `1–20` Grade Logger**
   - Add collapsible `Awaiting Score` section in `Study -> Exams` for past exams.
   - Build `LogScoreSheet` featuring `SparkMascot` prompt ("What score did you get?") + `DrumWheelPicker` (`1–20`) + `PrimaryPillButton`.
   - **Done when:** Submitting a score awards tiered bonus XP and moves the exam to archived state.

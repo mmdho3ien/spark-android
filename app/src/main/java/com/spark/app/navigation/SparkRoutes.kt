@@ -17,6 +17,9 @@ data object TodayRoute : SparkRoute
 data object StudyRoute : SparkRoute
 
 @Serializable
+data class ExamDetailRoute(val examId: String) : SparkRoute
+
+@Serializable
 data object ProjectsRoute : SparkRoute
 
 @Serializable
