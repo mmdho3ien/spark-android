@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "150565140525",
+    "project_id": "spark-4b271",
+    "storage_bucket": "spark-4b271.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:150565140525:android:1c2b28b8354517054320a4",
+        "android_client_info": {
+          "package_name": "Com.spark.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "150565140525-pibjaerdku1u487rhct1r91cm0dbfgpn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCVDWDN6XYNl3zPN0VZ2gqPbmGo8Bkm1Go"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "150565140525-pibjaerdku1u487rhct1r91cm0dbfgpn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
