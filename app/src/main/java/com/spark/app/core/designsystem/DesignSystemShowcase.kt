@@ -5,12 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -38,17 +38,23 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import com.spark.app.core.designsystem.components.DrumWheelPicker
+import com.spark.app.core.designsystem.components.FlameMood
 import com.spark.app.core.designsystem.components.InvertedToggleSwitch
+import com.spark.app.core.designsystem.components.MinimalBottomBar
 import com.spark.app.core.designsystem.components.PrimaryPillButton
 import com.spark.app.core.designsystem.components.SoftElevatedCard
+import com.spark.app.core.designsystem.components.SparkMascot
+import com.spark.app.core.designsystem.components.SparkNavTab
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.components.ThickProgressBar
 import kotlin.math.roundToInt
 
 /**
- * Temporary interactive gallery for testing Spark's Midnight Ink palette, dual typography,
- * 3D tactile press physics, and DataStore-backed haptic/sound feedback on a physical device.
+ * Temporary interactive gallery for testing Phase 1 Spark Design System components on a physical device:
+ * Bricolage Grotesque + Plus Jakarta Sans typography, quick-tap 3D press physics, SoundPool/Haptics,
+ * SparkMascot (6 moods), DrumWheelPicker (1..20), and MinimalBottomBar.
  */
 @Composable
 fun DesignSystemShowcaseScreen(
@@ -64,356 +70,437 @@ fun DesignSystemShowcaseScreen(
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
+    var selectedTab by remember { mutableStateOf(SparkNavTab.Today) }
+    var selectedMood by remember { mutableStateOf(FlameMood.MORNING_CALM) }
+    var selectedScore by remember { mutableIntStateOf(16) }
     var standardTapCount by remember { mutableIntStateOf(0) }
     var compactCompleted by remember { mutableStateOf(false) }
     var selectedCardActive by remember { mutableStateOf(true) }
-    var progress by remember { mutableFloatStateOf(0.35f) }
+    var progress by remember { mutableFloatStateOf(0.45f) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.bgCanvas)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.screenHorizontal, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing.sectionVertical),
+            .background(colors.bgCanvas),
     ) {
-        // Header
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            BasicText(
-                text = "DESIGN SYSTEM SHOWCASE",
-                style = typography.sectionOverline.copy(color = colors.accentPrimary),
-            )
-            BasicText(
-                text = "Spark Midnight Ink",
-                style = typography.displayLarge.copy(color = colors.textPrimary),
-            )
-            BasicText(
-                text = "Tap cards, buttons, and switches to test 3D press physics and feedback.",
-                style = typography.bodySmall.copy(color = colors.textSecondary),
-            )
-        }
-
-        // Section 1: Feedback Controls (DataStore-backed)
-        ShowcaseSection(title = "FEEDBACK CONTROLS") {
-            TactileCard(
-                modifier = Modifier.fillMaxWidth(),
-                variant = TactileCardVariant.Standard,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    SettingsToggleRow(
-                        title = "Haptic feedback",
-                        subtitle = "Persisted via SparkPreferencesDataStore",
-                        checked = hapticsEnabled,
-                        onCheckedChange = onHapticsChanged,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(colors.borderSubtle),
-                    )
-                    SettingsToggleRow(
-                        title = "Sound effects",
-                        subtitle = "Respects ringer silent mode safely",
-                        checked = soundEnabled,
-                        onCheckedChange = onSoundChanged,
-                    )
-                }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = spacing.screenHorizontal, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.sectionVertical),
+        ) {
+            // Header synced with MinimalBottomBar active tab
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                BasicText(
+                    text = "PHASE 1 SHOWCASE · ${selectedTab.label.uppercase()}",
+                    style = typography.sectionOverline.copy(color = colors.accentPrimary),
+                )
+                BasicText(
+                    text = selectedTab.label,
+                    style = typography.displayLarge.copy(color = colors.textPrimary),
+                )
+                BasicText(
+                    text = "Bricolage Grotesque · Quick-tap 3D physics · Mascot · Wheel · Bottom bar",
+                    style = typography.bodySmall.copy(color = colors.textSecondary),
+                )
             }
 
-            Spacer(modifier = Modifier.height(spacing.cardStackCompact))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.cardStackCompact),
-            ) {
-                TactileCard(
-                    modifier = Modifier.weight(1f),
-                    variant = TactileCardVariant.Compact,
-                    onClick = { feedback.performWheelTick(view) },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        BasicText(
-                            text = "Wheel Tick",
-                            style = typography.titleMedium.copy(color = colors.textPrimary),
-                        )
-                        BasicText(
-                            text = "Test snap haptic",
-                            style = typography.bodySmall.copy(color = colors.textSecondary),
-                        )
-                    }
-                }
-                TactileCard(
-                    modifier = Modifier.weight(1f),
-                    variant = TactileCardVariant.Compact,
-                    onClick = { feedback.performSuccess(view) },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        BasicText(
-                            text = "Success Chime",
-                            style = typography.titleMedium.copy(color = colors.semanticMastery),
-                        )
-                        BasicText(
-                            text = "Test celebration",
-                            style = typography.bodySmall.copy(color = colors.textSecondary),
-                        )
-                    }
-                }
-            }
-        }
-
-        // Section 2: PrimaryPillButton & ThickProgressBar
-        ShowcaseSection(title = "CTA & PROGRESS") {
-            val percent = (progress * 100f).roundToInt()
-
-            TactileCard(
-                modifier = Modifier.fillMaxWidth(),
-                variant = TactileCardVariant.Standard,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BasicText(
-                            text = "Daily Spark Progress",
-                            style = typography.titleMedium.copy(color = colors.textPrimary),
-                        )
-                        BasicText(
-                            text = "$percent%",
-                            style = typography.displayMedium.copy(
-                                color = if (percent >= 100) colors.semanticMastery else colors.accentPrimary,
-                            ),
-                        )
-                    }
-
-                    ThickProgressBar(
-                        progress = progress,
-                        isMastery = false,
-                    )
-
-                    BasicText(
-                        text = "MASTERY VARIANT (EMERALD)",
-                        style = typography.sectionOverline.copy(color = colors.textSecondary),
-                    )
-
-                    ThickProgressBar(
-                        progress = progress,
-                        isMastery = true,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(spacing.cardStackStandard))
-
-            PrimaryPillButton(
-                text = if (percent >= 100) "Reset Progress" else "Boost Progress (+15%)",
-                modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { SparkBoltIcon(color = colors.ctaPrimaryText) },
-                onClick = {
-                    val next = if (progress >= 1f) 0.15f else (progress + 0.15f).coerceAtMost(1f)
-                    progress = next
-                    if (next >= 1f) {
-                        feedback.performSuccess(view)
-                    }
-                },
-            )
-        }
-
-        // Section 3: TactileCard Variants
-        ShowcaseSection(title = "TACTILE CARDS") {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.cardStackStandard)) {
+            // Section 1: Interactive SparkMascot (All 6 Mood States)
+            ShowcaseSection(title = "SPARK MASCOT · 6 MOOD STATES") {
                 TactileCard(
                     modifier = Modifier.fillMaxWidth(),
                     variant = TactileCardVariant.Standard,
-                    onClick = { standardTapCount += 1 },
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            BasicText(
-                                text = "TactileCard · Standard",
-                                style = typography.titleMedium.copy(color = colors.textPrimary),
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            SparkMascot(
+                                mood = selectedMood,
+                                size = 124.dp,
                             )
-                            BasicText(
-                                text = "16dp / 18dp padding · 22dp radius · 4dp lip",
-                                style = typography.bodySmall.copy(color = colors.textSecondary),
+                            SparkMascot(
+                                mood = selectedMood,
+                                size = 56.dp,
                             )
                         }
                         BasicText(
-                            text = "${standardTapCount}x",
-                            style = typography.displayMedium.copy(color = colors.semanticXp),
+                            text = selectedMood.displayName,
+                            style = typography.displayMedium.copy(color = colors.textPrimary),
+                        )
+                        BasicText(
+                            text = moodDescription(selectedMood),
+                            style = typography.bodySmall.copy(color = colors.textSecondary),
                         )
                     }
                 }
 
-                TactileCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = TactileCardVariant.Compact,
-                    onClick = { compactCompleted = !compactCompleted },
-                ) {
-                    Row(
+                Spacer(modifier = Modifier.height(spacing.cardStackCompact))
+
+                val moodRows = remember { FlameMood.entries.chunked(3) }
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.cardStackCompact)) {
+                    moodRows.forEach { rowMoods ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.cardStackCompact),
+                        ) {
+                            rowMoods.forEach { mood ->
+                                val isSelected = mood == selectedMood
+                                TactileCard(
+                                    modifier = Modifier.weight(1f),
+                                    variant = TactileCardVariant.Compact,
+                                    selected = isSelected,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                                    onClick = { selectedMood = mood },
+                                ) {
+                                    BasicText(
+                                        text = shortMoodLabel(mood),
+                                        style = typography.bodySmall.copy(
+                                            color = if (isSelected) colors.textPrimary else colors.textSecondary,
+                                        ),
+                                        maxLines = 1,
+                                        modifier = Modifier.align(Alignment.Center),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Section 2: Live DrumWheelPicker (1..20 Score Preview)
+            ShowcaseSection(title = "DRUM WHEEL PICKER · 1–20 SCORE") {
+                SoftElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (compactCompleted) colors.semanticMastery else colors.subjectBlue,
-                                    ),
-                            )
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 BasicText(
-                                    text = "TactileCard · Compact",
-                                    style = typography.titleMedium.copy(color = colors.textPrimary),
+                                    text = "What score did you get?",
+                                    style = typography.displayMedium.copy(color = colors.textPrimary),
                                 )
                                 BasicText(
-                                    text = "12dp / 14dp padding · 18dp radius",
+                                    text = "Scroll or tap a row to test snap & tick haptics",
                                     style = typography.bodySmall.copy(color = colors.textSecondary),
                                 )
                             }
+                            BasicText(
+                                text = "$selectedScore/20",
+                                style = typography.displayMedium.copy(color = colors.accentPrimaryGlow),
+                            )
                         }
-                        BasicText(
-                            text = if (compactCompleted) "DONE" else "TODO",
-                            style = typography.sectionOverline.copy(
-                                color = if (compactCompleted) colors.semanticMastery else colors.textMuted,
-                            ),
+
+                        DrumWheelPicker(
+                            range = 1..20,
+                            selectedValue = selectedScore,
+                            onValueChange = { selectedScore = it },
                         )
                     }
                 }
+            }
+
+            // Section 3: PrimaryPillButton & ThickProgressBar
+            ShowcaseSection(title = "CTA & PROGRESS") {
+                val percent = (progress * 100f).roundToInt()
 
                 TactileCard(
                     modifier = Modifier.fillMaxWidth(),
                     variant = TactileCardVariant.Standard,
-                    selected = selectedCardActive,
-                    onClick = { selectedCardActive = !selectedCardActive },
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        BasicText(
-                            text = if (selectedCardActive) {
-                                "TactileCard · Selected"
-                            } else {
-                                "TactileCard · Unselected"
-                            },
-                            style = typography.titleMedium.copy(color = colors.textPrimary),
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(
+                                text = "Daily Spark Progress",
+                                style = typography.titleMedium.copy(color = colors.textPrimary),
+                            )
+                            BasicText(
+                                text = "$percent%",
+                                style = typography.displayMedium.copy(
+                                    color = if (percent >= 100) colors.semanticMastery else colors.accentPrimary,
+                                ),
+                            )
+                        }
+
+                        ThickProgressBar(
+                            progress = progress,
+                            isMastery = false,
                         )
+
                         BasicText(
-                            text = "Tap to toggle #6F4CE0 deep lavender lip vs #25273B lip.",
-                            style = typography.bodySmall.copy(color = colors.textSecondary),
+                            text = "MASTERY VARIANT (EMERALD)",
+                            style = typography.sectionOverline.copy(color = colors.textSecondary),
+                        )
+
+                        ThickProgressBar(
+                            progress = progress,
+                            isMastery = true,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(spacing.cardStackStandard))
+
+                PrimaryPillButton(
+                    text = if (percent >= 100) "Reset Progress" else "Boost Progress (+15%)",
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = { SparkBoltIcon(color = colors.ctaPrimaryText) },
+                    onClick = {
+                        val next = if (progress >= 1f) 0.15f else (progress + 0.15f).coerceAtMost(1f)
+                        progress = next
+                        if (next >= 1f) {
+                            feedback.performSuccess(view)
+                        }
+                    },
+                )
+            }
+
+            // Section 4: TactileCard Variants (Quick-Tap Impulse Test)
+            ShowcaseSection(title = "TACTILE CARDS · QUICK-TAP TEST") {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.cardStackStandard)) {
+                    TactileCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = TactileCardVariant.Standard,
+                        onClick = { standardTapCount += 1 },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                BasicText(
+                                    text = "TactileCard · Standard",
+                                    style = typography.titleMedium.copy(color = colors.textPrimary),
+                                )
+                                BasicText(
+                                    text = "Quick-tap or hold to feel 3dp spring impulse",
+                                    style = typography.bodySmall.copy(color = colors.textSecondary),
+                                )
+                            }
+                            BasicText(
+                                text = "${standardTapCount}x",
+                                style = typography.displayMedium.copy(color = colors.semanticXp),
+                            )
+                        }
+                    }
+
+                    TactileCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = TactileCardVariant.Compact,
+                        onClick = { compactCompleted = !compactCompleted },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (compactCompleted) colors.semanticMastery else colors.subjectBlue,
+                                        ),
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    BasicText(
+                                        text = "TactileCard · Compact",
+                                        style = typography.titleMedium.copy(color = colors.textPrimary),
+                                    )
+                                    BasicText(
+                                        text = "12dp / 14dp padding · 18dp radius",
+                                        style = typography.bodySmall.copy(color = colors.textSecondary),
+                                    )
+                                }
+                            }
+                            BasicText(
+                                text = if (compactCompleted) "DONE" else "TODO",
+                                style = typography.sectionOverline.copy(
+                                    color = if (compactCompleted) colors.semanticMastery else colors.textMuted,
+                                ),
+                            )
+                        }
+                    }
+
+                    TactileCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        variant = TactileCardVariant.Standard,
+                        selected = selectedCardActive,
+                        onClick = { selectedCardActive = !selectedCardActive },
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            BasicText(
+                                text = if (selectedCardActive) {
+                                    "TactileCard · Selected"
+                                } else {
+                                    "TactileCard · Unselected"
+                                },
+                                style = typography.titleMedium.copy(color = colors.textPrimary),
+                            )
+                            BasicText(
+                                text = "Tap to toggle #6F4CE0 deep lavender lip vs #25273B lip.",
+                                style = typography.bodySmall.copy(color = colors.textSecondary),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Section 5: Feedback Controls (DataStore-backed)
+            ShowcaseSection(title = "FEEDBACK CONTROLS") {
+                TactileCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = TactileCardVariant.Standard,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SettingsToggleRow(
+                            title = "Haptic feedback",
+                            subtitle = "Persisted via SparkPreferencesDataStore",
+                            checked = hapticsEnabled,
+                            onCheckedChange = onHapticsChanged,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.borderSubtle),
+                        )
+                        SettingsToggleRow(
+                            title = "Sound effects",
+                            subtitle = "SoundPool ready for res/raw/sfx_click, sfx_tick, sfx_success",
+                            checked = soundEnabled,
+                            onCheckedChange = onSoundChanged,
                         )
                     }
                 }
             }
-        }
 
-        // Section 4: SoftElevatedCard
-        ShowcaseSection(title = "SOFT ELEVATED CARD") {
-            SoftElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BasicText(
-                        text = "Borderless SurfaceElevated (#1B1C2B)",
-                        style = typography.titleMedium.copy(color = colors.textPrimary),
-                    )
-                    BasicText(
-                        text = "22dp radius container used for character speech bubbles, routine groups, and setup checklists.",
-                        style = typography.bodyMedium.copy(color = colors.textSecondary),
-                    )
+            // Section 6: Dual Typography Scale (Bricolage Grotesque + Plus Jakarta Sans)
+            ShowcaseSection(title = "TYPOGRAPHY SCALE") {
+                SoftElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        TypographySampleRow(
+                            label = "TimerHero · Bricolage Grotesque 800 · 64/68sp",
+                            sample = "25:00",
+                            style = typography.timerHero.copy(color = colors.textPrimary),
+                        )
+                        TypographySampleRow(
+                            label = "DisplayLarge · Bricolage Grotesque 800 · 32/36sp",
+                            sample = "Today",
+                            style = typography.displayLarge.copy(color = colors.textPrimary),
+                        )
+                        TypographySampleRow(
+                            label = "DisplayMedium · Bricolage Grotesque 800 · 24/28sp",
+                            sample = "What score did you get?",
+                            style = typography.displayMedium.copy(color = colors.textPrimary),
+                        )
+                        TypographySampleRow(
+                            label = "CtaLabel · Bricolage Grotesque 800 · 20/24sp",
+                            sample = "Start Focus",
+                            style = typography.ctaLabel.copy(color = colors.accentPrimaryGlow),
+                        )
+                        TypographySampleRow(
+                            label = "TitleMedium · Plus Jakarta Sans 700 · 17/22sp",
+                            sample = "Organic Chemistry — Chapter 4",
+                            style = typography.titleMedium.copy(color = colors.textPrimary),
+                        )
+                        TypographySampleRow(
+                            label = "BodyMedium · Plus Jakarta Sans 600 · 15/20sp",
+                            sample = "Complete 30 minutes of focused study to secure Spark.",
+                            style = typography.bodyMedium.copy(color = colors.textSecondary),
+                        )
+                        TypographySampleRow(
+                            label = "BodySmall · Plus Jakarta Sans 500 · 13/18sp",
+                            sample = "Due tomorrow · 3/5 chapters practiced",
+                            style = typography.bodySmall.copy(color = colors.textSecondary),
+                        )
+                        TypographySampleRow(
+                            label = "SectionOverline · Plus Jakarta Sans 700 · 12/16sp",
+                            sample = "MORNING · YOUR BOOKS · APP",
+                            style = typography.sectionOverline.copy(color = colors.textMuted),
+                        )
+                    }
                 }
             }
-        }
 
-        // Section 5: Dual Typography Scale
-        ShowcaseSection(title = "TYPOGRAPHY SCALE") {
-            SoftElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TypographySampleRow(
-                        label = "TimerHero · Barlow Condensed 900 · 64/68sp",
-                        sample = "25:00",
-                        style = typography.timerHero.copy(color = colors.textPrimary),
+            // Color Palette Strip
+            ShowcaseSection(title = "SUBJECT PALETTE") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val swatches = listOf(
+                        colors.accentPrimary,
+                        colors.semanticXp,
+                        colors.semanticMastery,
+                        colors.subjectBlue,
+                        colors.subjectPink,
+                        colors.subjectMint,
+                        colors.subjectYellow,
+                        colors.subjectPurple,
+                        colors.subjectPeach,
                     )
-                    TypographySampleRow(
-                        label = "DisplayLarge · Barlow Condensed 800 · 32/36sp",
-                        sample = "Today",
-                        style = typography.displayLarge.copy(color = colors.textPrimary),
-                    )
-                    TypographySampleRow(
-                        label = "DisplayMedium · Barlow Condensed 800 · 24/28sp",
-                        sample = "What score did you get?",
-                        style = typography.displayMedium.copy(color = colors.textPrimary),
-                    )
-                    TypographySampleRow(
-                        label = "CtaLabel · Barlow Condensed 800 · 20/24sp",
-                        sample = "Start Focus",
-                        style = typography.ctaLabel.copy(color = colors.accentPrimaryGlow),
-                    )
-                    TypographySampleRow(
-                        label = "TitleMedium · Plus Jakarta Sans 700 · 17/22sp",
-                        sample = "Organic Chemistry — Chapter 4",
-                        style = typography.titleMedium.copy(color = colors.textPrimary),
-                    )
-                    TypographySampleRow(
-                        label = "BodyMedium · Plus Jakarta Sans 600 · 15/20sp",
-                        sample = "Complete 30 minutes of focused study to secure Spark.",
-                        style = typography.bodyMedium.copy(color = colors.textSecondary),
-                    )
-                    TypographySampleRow(
-                        label = "BodySmall · Plus Jakarta Sans 500 · 13/18sp",
-                        sample = "Due tomorrow · 3/5 chapters practiced",
-                        style = typography.bodySmall.copy(color = colors.textSecondary),
-                    )
-                    TypographySampleRow(
-                        label = "SectionOverline · Plus Jakarta Sans 700 · 12/16sp",
-                        sample = "MORNING · YOUR BOOKS · APP",
-                        style = typography.sectionOverline.copy(color = colors.textMuted),
-                    )
+                    swatches.forEach { swatch ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(SparkTheme.radii.badge))
+                                .background(swatch),
+                        )
+                    }
                 }
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        // Color Palette Strip
-        ShowcaseSection(title = "SUBJECT PALETTE") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val swatches = listOf(
-                    colors.accentPrimary,
-                    colors.semanticXp,
-                    colors.semanticMastery,
-                    colors.subjectBlue,
-                    colors.subjectPink,
-                    colors.subjectMint,
-                    colors.subjectYellow,
-                    colors.subjectPurple,
-                    colors.subjectPeach,
-                )
-                swatches.forEach { swatch ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(SparkTheme.radii.badge))
-                            .background(swatch),
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
+        // Anchored MinimalBottomBar (68dp + navigation bar inset)
+        MinimalBottomBar(
+            selectedTab = selectedTab,
+            onTabSelected = { selectedTab = it },
+        )
     }
+}
+
+private fun shortMoodLabel(mood: FlameMood): String = when (mood) {
+    FlameMood.MORNING_CALM -> "Morning"
+    FlameMood.MIDDAY_FROWN -> "Midday"
+    FlameMood.EVENING_ANNOYED -> "Evening"
+    FlameMood.NIGHT_CRITICAL -> "Critical"
+    FlameMood.SPARK_SECURED -> "Spark"
+    FlameMood.BLAZE_ACTIVE -> "Blaze"
+}
+
+private fun moodDescription(mood: FlameMood): String = when (mood) {
+    FlameMood.MORNING_CALM -> "Bright lavender #9C7CFF · Relaxed happy eyes"
+    FlameMood.MIDDAY_FROWN -> "Muted lavender #7D63CC · Slightly lowered brows"
+    FlameMood.EVENING_ANNOYED -> "Deep purple #5E42B5 · Sharp eyes, tense posture"
+    FlameMood.NIGHT_CRITICAL -> "Contracted dark violet #472E96 · Subtle jitter & urgent glare"
+    FlameMood.SPARK_SECURED -> "Vibrant #9C7CFF · Crisp white core highlight & cheerful eyes"
+    FlameMood.BLAZE_ACTIVE -> "Enlarged radiant lavender-white aura · Peak daily output"
 }
 
 @Composable

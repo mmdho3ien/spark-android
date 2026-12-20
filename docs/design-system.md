@@ -59,14 +59,14 @@ Used exclusively for Book pills, Subject tags, and Project color markers:
 
 ## 3. Dual Typography System
 
-Spark pairs a **high-impact condensed display typeface** with a **clean neo-grotesk UI typeface**.
+Spark pairs an **expressive geometric display typeface** with a **clean neo-grotesk UI typeface**.
 
-- **Display Font (`FontDisplay`):** `Barlow Condensed` (Weights: `Bold 700`, `ExtraBold 800`, `Black 900`). Tight tracking (`-0.02em`).
+- **Display Font (`FontDisplay`):** `Bricolage Grotesque` (Weights: `Bold 700`, `ExtraBold 800`). Tight tracking (`-0.02em`).
 - **UI Body Font (`FontUi`):** `Plus Jakarta Sans` (Weights: `Medium 500`, `SemiBold 600`, `Bold 700`).
 
 | Style Token | Font | Size / Line Height | Weight | Usage |
 | :--- | :--- | :--- | :--- | :--- |
-| `TimerHero` | `FontDisplay` | `64sp / 68sp` | Black 900 | Full-screen Focus Timer digits (tabular numerals) |
+| `TimerHero` | `FontDisplay` | `64sp / 68sp` | ExtraBold 800 | Full-screen Focus Timer digits (tabular numerals) |
 | `DisplayLarge` | `FontDisplay` | `32sp / 36sp` | ExtraBold 800 | Screen headers (`Today`, `Study`, `Progress`), Drum Picker selected digit |
 | `DisplayMedium` | `FontDisplay` | `24sp / 28sp` | ExtraBold 800 | Character prompts, modal titles, stat hero percentages (`55%`) |
 | `CtaLabel` | `FontDisplay` | `20sp / 24sp` | ExtraBold 800 | Inside `PrimaryPillButton` (`Start Focus`, `Log Score`) |

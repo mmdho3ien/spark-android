@@ -10,9 +10,8 @@ import androidx.compose.ui.unit.sp
 import com.spark.app.R
 
 val FontDisplay: FontFamily = FontFamily(
-    Font(resId = R.font.barlow_condensed_bold, weight = FontWeight.Bold),
-    Font(resId = R.font.barlow_condensed_extrabold, weight = FontWeight.ExtraBold),
-    Font(resId = R.font.barlow_condensed_black, weight = FontWeight.Black),
+    Font(resId = R.font.bricolage_grotesque_bold, weight = FontWeight.Bold),
+    Font(resId = R.font.bricolage_grotesque_extrabold, weight = FontWeight.ExtraBold),
 )
 
 val FontUi: FontFamily = FontFamily(
@@ -22,13 +21,13 @@ val FontUi: FontFamily = FontFamily(
 )
 
 /**
- * Spark dual typography system pairing Barlow Condensed (display) with Plus Jakarta Sans (UI).
+ * Spark dual typography system pairing Bricolage Grotesque (display) with Plus Jakarta Sans (UI).
  */
 @Immutable
 data class SparkTypography(
     val timerHero: TextStyle = TextStyle(
         fontFamily = FontDisplay,
-        fontWeight = FontWeight.Black,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 64.sp,
         lineHeight = 68.sp,
         letterSpacing = (-0.02).em,

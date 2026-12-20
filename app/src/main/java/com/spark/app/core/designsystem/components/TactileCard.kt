@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -73,7 +72,10 @@ fun TactileCard(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val isPressed = rememberTactilePressedState(
+        interactionSource = interactionSource,
+        enabled = onClick != null && enabled,
+    )
 
     val pressOffset by animateDpAsState(
         targetValue = if (onClick != null && enabled && isPressed) spacing.tactilePressDepth else spacing.tactilePressDepth * 0f,

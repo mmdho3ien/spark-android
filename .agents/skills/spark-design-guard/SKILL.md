@@ -25,6 +25,6 @@ Always read `docs/design-system.md` before writing, reviewing, or modifying any 
    - Use `#5EA4FF` strictly for XP/Rank accents, `#2CE59B` for mastery/completion, and `#FF5C7A` only for critical warning text (never as a primary brand accent).
 
 4. **Typography & Layout Discipline**
-   - Display headlines, headers, hero numbers, and CTA labels use `Barlow Condensed` (700/800/900).
+   - Display headlines, headers, hero numbers, and CTA labels use `Bricolage Grotesque` (700/800).
    - UI body, titles, metadata, and overlines use `Plus Jakarta Sans` (500/600/700).
    - Consult `docs/design-system.md` for exact color tokens, typography scale, spacing (`20dp` horizontal padding, `22dp`/`18dp`/`999dp` radii), and component press physics before every UI change.

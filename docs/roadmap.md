@@ -18,11 +18,11 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
 - [x] **T1.4 — Core Tactile Components**
   - Build `TactileCard` (`Standard` & `Compact` variants with `4dp` bottom lip and `3dp` press physics), `PrimaryPillButton`, `SoftElevatedCard`, `ThickProgressBar`, and `InvertedToggleSwitch`.
   - **Done when:** Preview gallery displays all components with crisp tactile press-down animation and haptic feedback.
-- [ ] **T1.5 — Drum Wheel Picker & Minimal Bottom Navigation**
+- [x] **T1.5 — Drum Wheel Picker & Minimal Bottom Navigation**
   - Build snap-scrolling `DrumWheelPicker` (scaled/faded neighbors, centered dark pill, tick haptics on snap).
   - Build `MinimalBottomBar` (4 icon-only tabs: `Today`, `Study`, `Projects`, `Progress`; `#0B0B14` background, no text labels, no M3 pill).
   - **Done when:** Wheel picker snaps accurately to integer ranges and bottom bar switches routes cleanly.
-- [ ] **T1.6 — Modular Purple Flame Character (`SparkMascot`)**
+- [x] **T1.6 — Modular Purple Flame Character (`SparkMascot`)**
   - Build standalone `SparkMascot(mood: FlameMood, size: Dp)` using custom Compose Canvas/Vector paths for all 6 states (`MORNING_CALM`, `MIDDAY_FROWN`, `EVENING_ANNOYED`, `NIGHT_CRITICAL`, `SPARK_SECURED`, `BLAZE_ACTIVE`) strictly in the lavender/purple/white spectrum.
   - **Done when:** All 6 mood states render cleanly at multiple sizes and can be swapped later without editing calling screens.
 
