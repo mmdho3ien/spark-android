@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:150565140525:android:1c2b28b8354517054320a4",
         "android_client_info": {
-          "package_name": "Com.spark.app"
+          "package_name": "com.spark.app"
         }
       },
       "oauth_client": [
@@ -17,7 +17,7 @@
           "client_id": "150565140525-hncntp76ab6828taugvraq9gahhuim9e.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "Com.spark.app",
+            "package_name": "com.spark.app",
             "certificate_hash": "081f476fa1015ae696323bab87ea426bb7a1e1a7"
           }
         },
