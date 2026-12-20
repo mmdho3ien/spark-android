@@ -23,6 +23,7 @@ import com.spark.app.core.designsystem.components.FlameMood
 import com.spark.app.core.designsystem.components.MinimalBottomBar
 import com.spark.app.core.designsystem.components.SparkMascot
 import com.spark.app.core.designsystem.components.SparkNavTab
+import com.spark.app.core.designsystem.components.SparkSheetOverlayHost
 import com.spark.app.feature.auth.AuthScreen
 import com.spark.app.feature.progress.ProgressPlaceholderScreen
 import com.spark.app.feature.projects.ProjectsPlaceholderScreen
@@ -36,39 +37,41 @@ fun SparkNavHost(
 ) {
     val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
 
-    when (val state = sessionState) {
-        AppSessionState.Loading -> {
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(SparkTheme.colors.bgCanvas),
-                contentAlignment = Alignment.Center,
-            ) {
-                SparkMascot(
-                    mood = FlameMood.MORNING_CALM,
-                    size = 96.dp,
-                )
-            }
-        }
-
-        AppSessionState.SignedOut -> {
-            val authNavController = rememberNavController()
-            NavHost(
-                navController = authNavController,
-                startDestination = AuthRoute,
-                modifier = modifier.fillMaxSize(),
-            ) {
-                composable<AuthRoute> {
-                    AuthScreen()
+    SparkSheetOverlayHost(modifier = modifier) {
+        when (sessionState) {
+            AppSessionState.Loading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(SparkTheme.colors.bgCanvas),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SparkMascot(
+                        mood = FlameMood.MORNING_CALM,
+                        size = 96.dp,
+                    )
                 }
             }
-        }
 
-        is AppSessionState.SignedIn -> {
-            SignedInShell(
-                onSignOut = sessionViewModel::signOut,
-                modifier = modifier,
-            )
+            AppSessionState.SignedOut -> {
+                val authNavController = rememberNavController()
+                NavHost(
+                    navController = authNavController,
+                    startDestination = AuthRoute,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    composable<AuthRoute> {
+                        AuthScreen()
+                    }
+                }
+            }
+
+            is AppSessionState.SignedIn -> {
+                SignedInShell(
+                    onSignOut = sessionViewModel::signOut,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

@@ -5,7 +5,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,8 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -55,8 +52,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.FontDisplay
 import com.spark.app.core.designsystem.SparkColors
 import com.spark.app.core.designsystem.SparkTheme
-import com.spark.app.core.designsystem.components.FlameMood
-import com.spark.app.core.designsystem.components.SparkMascot
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.components.ThickProgressBar
@@ -67,14 +62,13 @@ import com.spark.app.domain.model.RoutineSlot
 import com.spark.app.domain.model.StreakState
 import com.spark.app.domain.model.TaskSourceType
 import com.spark.app.domain.model.TodayTask
-import kotlin.math.roundToInt
 
 /**
  * Today Command Center screen.
  *
  * Composition:
  * 1. Editorial Header (`Today` + uppercase date left; compact inline HUD + clean circular avatar right)
- * 2. Open-Canvas "Peeking Flame" Bento Hero (`SparkMascot` floating over Hero `TactileCard` + 2-column Fuel Split)
+ * 2. Open-Canvas Editorial Progress Strip (status micro-row + 2 borderless Tasks/Study metric columns)
  * 3. Horizontal Tactile Routine Rail (`LazyRow` of square-ish 3D habit tiles with slot chips & miniStreak)
  * 4. Punchy Unified Tasks list (`TactileCard.Compact` rows with circular checkbox, source dot & size tag)
  */
@@ -194,13 +188,13 @@ private fun TodayScreenContent(
                 }
             }
 
-            // 2. Open-Canvas "Peeking Flame" Bento Hero
-            item(key = "hero_bento") {
-                PeekingFlameBentoHero(
+            // 2. Open-Canvas Editorial Progress Strip (zero box, zero mascot)
+            item(key = "hero_progress_strip") {
+                OpenCanvasProgressStrip(
                     hero = uiState.hero,
                     modifier = Modifier
                         .padding(horizontal = spacing.screenHorizontal)
-                        .padding(top = 14.dp),
+                        .padding(top = 20.dp),
                 )
             }
 
@@ -211,7 +205,7 @@ private fun TodayScreenContent(
                     onManageClick = onOpenRoutineManager,
                     onAddRoutineClick = onStartNewRoutine,
                     onRoutineTap = onRoutineTap,
-                    modifier = Modifier.padding(top = 26.dp),
+                    modifier = Modifier.padding(top = 22.dp),
                 )
             }
 
@@ -461,12 +455,14 @@ private fun TodayMilestoneBanner(
 }
 
 /**
- * Open-Canvas "Peeking Flame" Bento Hero:
- * `SparkMascot` floats freely on the `#0B0B14` canvas with a soft radial lavender glow,
- * overlapping the top-left rim of the Hero `TactileCard` above a 2-column Bento Fuel Split.
+ * Ultra-minimal Open-Canvas Editorial Progress Strip rendered directly on `#0B0B14`
+ * with zero outer card box and zero mascot:
+ * - Top micro-row: left status text + right inline Spark / Blaze dot indicators
+ * - Two borderless side-by-side metric columns (`Tasks` and `Study`) with `8.dp` progress bars
+ * - Subtle `1.dp` `#1E2030` divider below separating from `Routines`
  */
 @Composable
-private fun PeekingFlameBentoHero(
+private fun OpenCanvasProgressStrip(
     hero: HeroFlameUiState,
     modifier: Modifier = Modifier,
 ) {
@@ -477,183 +473,129 @@ private fun PeekingFlameBentoHero(
     val isSpark = hero.streakState == StreakState.SPARK
     val isAtRisk = hero.isStreakAtRisk
 
-    val containerColor = if (isBlaze) colors.surfaceFeatured else colors.surfaceTactile
-    val borderColor = when {
-        isBlaze -> colors.accentPrimaryGlow
-        isSpark -> colors.accentPrimary
-        isAtRisk -> colors.accentPrimaryDark
-        else -> colors.borderTactile
-    }
-    val lipColor = when {
-        isBlaze || isSpark -> colors.accentPrimaryDark
-        else -> colors.borderTactile
-    }
-
     val showBlazeBars = hero.isBlazeTargetMode
     val taskProgress = if (showBlazeBars) hero.blazeTaskProgress else hero.sparkTaskProgress
     val studyProgress = if (showBlazeBars) hero.blazeStudyProgress else hero.sparkStudyProgress
 
-    val taskFigure = if (hero.tasksTotal > 0) {
-        "${hero.tasksCompleted}/${hero.tasksTotal}"
+    val taskFigure = "${hero.tasksCompleted}/${hero.tasksTotal}"
+    val taskCaption = if (showBlazeBars && !hero.meetsBlazeTaskFloor) {
+        "Min ${hero.blazeMinTasks} tasks · 80%"
     } else {
-        "0%"
+        "50% · 80%"
     }
-    val taskThresholdLabel = if (showBlazeBars) {
-        if (hero.meetsBlazeTaskFloor) {
-            val pct = if (hero.tasksTotal > 0) {
-                ((hero.tasksCompleted.toFloat() / hero.tasksTotal) * 100f).roundToInt()
-            } else 0
-            "Blaze 80% · $pct%"
-        } else {
-            "Min ${hero.blazeMinTasks} tasks"
-        }
-    } else {
-        "Spark 50% · Blaze 80%"
-    }
-    val studyThresholdLabel = if (showBlazeBars) {
-        "Blaze ${hero.blazeTargetMinutes}m"
-    } else {
-        "Spark ${hero.sparkTargetMinutes}m · Blaze ${hero.blazeTargetMinutes}m"
-    }
+    val studyCaption = "${hero.sparkTargetMinutes}m · ${hero.blazeTargetMinutes}m"
 
-    Box(modifier = modifier.fillMaxWidth()) {
-        // Soft open-canvas radial lavender glow behind the peeking flame (no box, no border)
-        val glowCore = when {
-            isBlaze -> colors.accentPrimaryGlow
-            isAtRisk -> colors.accentPrimaryDark
-            else -> colors.accentPrimary
-        }
-        Canvas(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 2.dp)
-                .size(116.dp),
+    Column(modifier = modifier.fillMaxWidth()) {
+        // Top micro-row: clean left status text + minimal right Spark / Blaze indicators
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        glowCore.copy(alpha = if (isBlaze) 0.36f else 0.24f),
-                        colors.accentPrimaryGlow.copy(alpha = 0.08f),
-                        Color.Transparent,
+            if (hero.isDayOnePrompt) {
+                BasicText(
+                    text = buildAnnotatedString {
+                        withStyle(
+                            SpanStyle(
+                                color = colors.accentPrimaryGlow,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        ) {
+                            append("Day 1")
+                        }
+                        withStyle(
+                            SpanStyle(
+                                color = colors.textSecondary,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        ) {
+                            append(" · Ignite Spark")
+                        }
+                    },
+                    style = typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            } else {
+                BasicText(
+                    text = hero.headline,
+                    style = typography.bodySmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = when {
+                            isAtRisk -> colors.semanticDanger
+                            isBlaze -> colors.accentPrimaryGlow
+                            isSpark -> colors.semanticMastery
+                            else -> colors.textSecondary
+                        },
                     ),
-                    center = Offset(size.width * 0.5f, size.height * 0.46f),
-                    radius = size.width * 0.54f,
-                ),
-                radius = size.width * 0.54f,
-                center = Offset(size.width * 0.5f, size.height * 0.46f),
-            )
-        }
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
 
-        // Main Hero TactileCard shifted down so SparkMascot peeks cleanly over its top-left rim
-        TactileCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 36.dp),
-            variant = TactileCardVariant.Standard,
-            containerColor = containerColor,
-            borderColor = borderColor,
-            lipColor = lipColor,
-            contentPadding = PaddingValues(16.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Top Status Row (indented cleanly to clear the peeking mascot)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Spacer(modifier = Modifier.width(86.dp))
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TierStatusPill(
-                                label = "SPARK",
-                                isUnlocked = isSpark || isBlaze,
-                                isActiveTarget = !isSpark && !isBlaze,
-                            )
-                            TierStatusPill(
-                                label = "BLAZE",
-                                isUnlocked = isBlaze,
-                                isActiveTarget = isSpark,
-                            )
-                        }
-
-                        if (hero.isDayOnePrompt) {
-                            BasicText(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = colors.textPrimary)) {
-                                        append("Ignite ")
-                                    }
-                                    withStyle(SpanStyle(color = colors.accentPrimary)) {
-                                        append("Day 1")
-                                    }
-                                },
-                                style = typography.displayMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        } else {
-                            BasicText(
-                                text = hero.headline,
-                                style = typography.displayMedium.copy(
-                                    color = when {
-                                        isAtRisk -> colors.semanticDanger
-                                        isBlaze -> colors.accentPrimaryGlow
-                                        else -> colors.textPrimary
-                                    },
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-
-                // 2-Column Bento Fuel Split (Tasks left | Study right)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    BentoFuelTile(
-                        label = "Tasks",
-                        figure = taskFigure,
-                        thresholdHint = taskThresholdLabel,
-                        progress = taskProgress,
-                        isMastery = taskProgress >= 1f,
-                        modifier = Modifier.weight(1f),
-                    )
-                    BentoFuelTile(
-                        label = "Study",
-                        figure = "${hero.studyMinutesLogged}m",
-                        thresholdHint = studyThresholdLabel,
-                        progress = studyProgress,
-                        isMastery = studyProgress >= 1f,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                InlineTierIndicator(
+                    label = "Spark",
+                    isUnlocked = isSpark || isBlaze,
+                    isActiveTarget = !isSpark && !isBlaze,
+                )
+                InlineTierIndicator(
+                    label = "Blaze",
+                    isUnlocked = isBlaze,
+                    isActiveTarget = isSpark,
+                )
             }
         }
 
-        // Open-canvas SparkMascot layered above the card's top-left border
-        SparkMascot(
-            mood = hero.flameMood,
-            size = 86.dp,
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Two open-canvas side-by-side metric columns separated by a 16.dp gap (zero card boxes)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            OpenCanvasMetricColumn(
+                figure = taskFigure,
+                label = "Tasks",
+                caption = taskCaption,
+                progress = taskProgress,
+                isMastery = taskProgress >= 1f,
+                modifier = Modifier.weight(1f),
+            )
+            OpenCanvasMetricColumn(
+                figure = "${hero.studyMinutesLogged}m",
+                label = "Study",
+                caption = studyCaption,
+                progress = studyProgress,
+                isMastery = studyProgress >= 1f,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(22.dp))
+
+        // Subtle 1.dp #1E2030 divider separating the progress strip from Routines
+        Box(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 16.dp, top = 2.dp),
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(colors.borderSubtle),
         )
     }
 }
 
 @Composable
-private fun BentoFuelTile(
-    label: String,
+private fun OpenCanvasMetricColumn(
     figure: String,
-    thresholdHint: String,
+    label: String,
+    caption: String,
     progress: Float,
     isMastery: Boolean,
     modifier: Modifier = Modifier,
@@ -662,10 +604,7 @@ private fun BentoFuelTile(
     val typography = SparkTheme.typography
 
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.surfaceElevated)
-            .padding(horizontal = 13.dp, vertical = 12.dp),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
@@ -684,7 +623,6 @@ private fun BentoFuelTile(
             BasicText(
                 text = label,
                 style = typography.bodySmall.copy(
-                    fontWeight = FontWeight.SemiBold,
                     color = colors.textSecondary,
                 ),
                 maxLines = 1,
@@ -698,11 +636,12 @@ private fun BentoFuelTile(
         )
 
         BasicText(
-            text = thresholdHint,
+            text = caption,
             style = typography.bodySmall.copy(
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
                 color = if (isMastery) colors.semanticMastery else colors.textMuted,
+                fontFeatureSettings = "tnum",
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -711,19 +650,18 @@ private fun BentoFuelTile(
 }
 
 @Composable
-private fun TierStatusPill(
+private fun InlineTierIndicator(
     label: String,
     isUnlocked: Boolean,
     isActiveTarget: Boolean,
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
-    val shape = RoundedCornerShape(SparkTheme.radii.pill)
 
-    val bg = when {
-        isUnlocked -> colors.semanticMastery.copy(alpha = 0.16f)
-        isActiveTarget -> colors.accentPrimary.copy(alpha = 0.16f)
-        else -> colors.surfaceElevated
+    val dotColor = when {
+        isUnlocked -> colors.semanticMastery
+        isActiveTarget -> colors.accentPrimary
+        else -> colors.textMuted.copy(alpha = 0.6f)
     }
     val textColor = when {
         isUnlocked -> colors.semanticMastery
@@ -731,19 +669,25 @@ private fun TierStatusPill(
         else -> colors.textMuted
     }
 
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(bg)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dotColor),
+        )
         BasicText(
             text = label,
-            style = typography.sectionOverline.copy(
-                fontSize = 10.sp,
-                lineHeight = 14.sp,
+            style = typography.bodySmall.copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = if (isUnlocked || isActiveTarget) FontWeight.SemiBold else FontWeight.Medium,
                 color = textColor,
             ),
+            maxLines = 1,
         )
     }
 }

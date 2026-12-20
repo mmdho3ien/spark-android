@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,15 +17,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.components.PrimaryPillButton
-import com.spark.app.core.designsystem.components.SoftElevatedCard
 import com.spark.app.core.designsystem.components.SparkBottomSheet
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
@@ -33,8 +35,9 @@ import com.spark.app.domain.model.RoutineMode
 import com.spark.app.domain.model.RoutineSlot
 
 /**
- * T3.1 Daily Routine CRUD & Manager bottom sheet.
- * Allows creating, editing, and deleting everyday routines synced to Firestore.
+ * Daily Routine Manager & Quick-Composer bottom sheet.
+ * Allows creating, editing, and deleting everyday routines synced to Firestore with an airy
+ * single-row segmented composition.
  */
 @Composable
 fun RoutineManagerSheet(
@@ -67,6 +70,7 @@ fun RoutineManagerSheet(
         onCloseClick = {
             if (editor != null) onCancelEditor() else onDismiss()
         },
+        bodySpacing = 20.dp,
         footer = {
             if (editor != null) {
                 PrimaryPillButton(
@@ -130,16 +134,24 @@ private fun RoutineManagerListBody(
     val typography = SparkTheme.typography
 
     if (routines.isEmpty()) {
-        SoftElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 18.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             BasicText(
                 text = "No daily routines yet.",
-                style = typography.bodyMedium.copy(color = colors.textSecondary),
+                style = typography.bodyMedium.copy(
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                ),
             )
         }
     } else {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             routines.forEach { routine ->
                 TactileCard(
@@ -209,174 +221,109 @@ private fun RoutineEditorFormBody(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
-    val radii = SparkTheme.radii
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
-    // Title
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BasicText(
-            text = "TITLE",
-            style = typography.sectionOverline.copy(color = colors.textSecondary),
-        )
-        SparkDarkTextField(
-            value = editor.title,
-            onValueChange = onTitleChange,
-            placeholder = "e.g., Brush teeth, Drink water, Stretch",
-            onDone = { if (editor.canSave) onSave() },
+    val slotOptions = remember {
+        RoutineSlot.entries.map { slot ->
+            SegmentedOption(value = slot, label = slot.displayLabel())
+        }
+    }
+    val modeOptions = remember {
+        listOf(
+            SegmentedOption(value = RoutineMode.CHECK, label = "Check"),
+            SegmentedOption(value = RoutineMode.COUNTER, label = "Counter"),
         )
     }
 
-    // Time Slot selector (Morning / Day / Night)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BasicText(
-            text = "TIME SLOT",
-            style = typography.sectionOverline.copy(color = colors.textSecondary),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            RoutineSlot.entries.forEach { slot ->
-                val selected = editor.slot == slot
-                val pillShape = RoundedCornerShape(radii.pill)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(pillShape)
-                        .background(if (selected) colors.surfaceFeatured else colors.surfaceElevated)
-                        .border(
-                            width = 1.5.dp,
-                            color = if (selected) colors.accentPrimary else colors.borderSubtle,
-                            shape = pillShape,
-                        )
-                        .clickable(role = Role.RadioButton) {
-                            feedback.performLightClick(view)
-                            onSlotSelected(slot)
-                        }
-                        .padding(vertical = 11.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = slot.displayLabel(),
-                        style = typography.bodyMedium.copy(
-                            color = if (selected) colors.textPrimary else colors.textSecondary,
-                        ),
-                    )
-                }
-            }
-        }
-    }
+    // Spacious self-explanatory text input (no noisy uppercase label above it)
+    SparkDarkTextField(
+        value = editor.title,
+        onValueChange = onTitleChange,
+        placeholder = "Routine name (e.g. Drink water)",
+        onDone = { if (editor.canSave) onSave() },
+    )
 
-    // Mode selector (Check vs Counter)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BasicText(
-            text = "MODE",
-            style = typography.sectionOverline.copy(color = colors.textSecondary),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val modes = listOf(
-                Triple(RoutineMode.CHECK, "Check", "Once/day"),
-                Triple(RoutineMode.COUNTER, "Counter", "Count up"),
-            )
-            modes.forEach { (mode, title, subtitle) ->
-                val selected = editor.mode == mode
-                val shape = RoundedCornerShape(radii.compactCard)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(shape)
-                        .background(if (selected) colors.surfaceFeatured else colors.surfaceElevated)
-                        .border(
-                            width = 1.5.dp,
-                            color = if (selected) colors.accentPrimary else colors.borderSubtle,
-                            shape = shape,
-                        )
-                        .clickable(role = Role.RadioButton) {
-                            feedback.performLightClick(view)
-                            onModeSelected(mode)
-                        }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    BasicText(
-                        text = title,
-                        style = typography.titleMedium.copy(
-                            color = if (selected) colors.textPrimary else colors.textSecondary,
-                        ),
-                    )
-                    BasicText(
-                        text = subtitle,
-                        style = typography.bodySmall.copy(
-                            color = if (selected) colors.accentPrimaryGlow else colors.textMuted,
-                        ),
-                    )
-                }
-            }
-        }
-    }
+    // Single-row Morning · Day · Night segmented pill selector
+    SparkSegmentedPillSelector(
+        options = slotOptions,
+        selected = editor.slot,
+        onSelected = onSlotSelected,
+    )
+
+    // Single-row Check · Counter segmented pill selector
+    SparkSegmentedPillSelector(
+        options = modeOptions,
+        selected = editor.mode,
+        onSelected = onModeSelected,
+    )
 
     // Target Count stepper (only when Counter mode is selected)
     if (editor.mode == RoutineMode.COUNTER) {
-        SoftElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        val stepperShape = RoundedCornerShape(16.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clip(stepperShape)
+                .background(colors.surfaceElevated)
+                .border(width = 1.dp, color = colors.borderSubtle, shape = stepperShape)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = "Daily target",
+                style = typography.bodyMedium.copy(color = colors.textPrimary),
+            )
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                BasicText(
-                    text = "Daily target",
-                    style = typography.titleMedium.copy(color = colors.textPrimary),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                val canDecrement = editor.targetCount > TodayViewModel.MIN_COUNTER_TARGET
+                val canIncrement = editor.targetCount < TodayViewModel.MAX_COUNTER_TARGET
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(colors.trackBg)
+                        .clickable(enabled = canDecrement, role = Role.Button) {
+                            feedback.performWheelTick(view)
+                            onTargetCountChange(editor.targetCount - 1)
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    val canDecrement = editor.targetCount > TodayViewModel.MIN_COUNTER_TARGET
-                    val canIncrement = editor.targetCount < TodayViewModel.MAX_COUNTER_TARGET
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(colors.trackBg)
-                            .clickable(enabled = canDecrement, role = Role.Button) {
-                                feedback.performWheelTick(view)
-                                onTargetCountChange(editor.targetCount - 1)
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = "−",
-                            style = typography.titleMedium.copy(
-                                color = if (canDecrement) colors.textPrimary else colors.textMuted,
-                            ),
-                        )
-                    }
                     BasicText(
-                        text = "${editor.targetCount}",
-                        style = typography.displayMedium.copy(color = colors.accentPrimaryGlow),
+                        text = "−",
+                        style = typography.titleMedium.copy(
+                            color = if (canDecrement) colors.textPrimary else colors.textMuted,
+                        ),
                     )
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(colors.trackBg)
-                            .clickable(enabled = canIncrement, role = Role.Button) {
-                                feedback.performWheelTick(view)
-                                onTargetCountChange(editor.targetCount + 1)
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = "+",
-                            style = typography.titleMedium.copy(
-                                color = if (canIncrement) colors.textPrimary else colors.textMuted,
-                            ),
-                        )
-                    }
+                }
+                BasicText(
+                    text = "${editor.targetCount}",
+                    style = typography.displayMedium.copy(
+                        color = colors.accentPrimaryGlow,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(colors.trackBg)
+                        .clickable(enabled = canIncrement, role = Role.Button) {
+                            feedback.performWheelTick(view)
+                            onTargetCountChange(editor.targetCount + 1)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = "+",
+                        style = typography.titleMedium.copy(
+                            color = if (canIncrement) colors.textPrimary else colors.textMuted,
+                        ),
+                    )
                 }
             }
         }
