@@ -2,8 +2,13 @@ package com.spark.app.data.auth
 
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialCustomException
+import androidx.credentials.exceptions.GetCredentialUnknownException
 import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GoogleAuthErrorFormattingTest {
@@ -121,5 +126,46 @@ class GoogleAuthErrorFormattingTest {
             "Unable to complete sign-in. Check your connection and try again.",
             formatted,
         )
+    }
+
+    @Test
+    fun `fallback triggers on GetCredentialCancellationException with code 16 reauth failure`() {
+        assertTrue(
+            shouldFallbackToOAuthProvider(
+                GetCredentialCancellationException("[16] Account reauth failed."),
+            ),
+        )
+    }
+
+    @Test
+    fun `fallback triggers on GetCredentialCancellationException with code 28444 developer console error`() {
+        assertTrue(
+            shouldFallbackToOAuthProvider(
+                GetCredentialCancellationException("[28444] Developer console is not set up correctly."),
+            ),
+        )
+    }
+
+    @Test
+    fun `fallback triggers on NoCredentialException and other Credential Manager errors`() {
+        assertTrue(shouldFallbackToOAuthProvider(NoCredentialException("No credential")))
+        assertTrue(shouldFallbackToOAuthProvider(GetCredentialUnknownException("Unknown failure")))
+        assertTrue(
+            shouldFallbackToOAuthProvider(
+                GetCredentialCustomException("androidx.credentials.TYPE_CUSTOM", "Custom failure"),
+            ),
+        )
+        assertTrue(shouldFallbackToOAuthProvider(GoogleIdTokenParsingException(null)))
+    }
+
+    @Test
+    fun `fallback does not trigger on genuine user cancellation or coroutine cancellation`() {
+        assertFalse(shouldFallbackToOAuthProvider(GetCredentialCancellationException(null)))
+        assertFalse(
+            shouldFallbackToOAuthProvider(
+                GetCredentialCancellationException("activity is cancelled by the user."),
+            ),
+        )
+        assertFalse(shouldFallbackToOAuthProvider(CancellationException("Scope cancelled")))
     }
 }

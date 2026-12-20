@@ -14,8 +14,10 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.spark.app.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
@@ -27,7 +29,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Google Sign-In manager backed by Android Credential Manager and [FirebaseAuth].
+ * Google Sign-In manager backed by Android Credential Manager with a Firebase [OAuthProvider]
+ * fallback for Play Services reauth/credential failures (such as `[16] Account reauth failed`).
  */
 @Singleton
 class GoogleAuthManager @Inject constructor(
@@ -76,41 +79,25 @@ class GoogleAuthManager @Inject constructor(
             Result.success(user)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: GetCredentialCancellationException) {
-            Result.failure(
-                IllegalStateException(
-                    formatErrorMessage("Sign-in cancelled. Tap below to try again.", e),
-                    e,
-                ),
-            )
-        } catch (e: NoCredentialException) {
-            val userMessage = if (BuildConfig.DEBUG) {
-                "No Google credential returned."
-            } else {
-                "No Google account available on this device. Add a Google account in Settings and try again."
-            }
-            Result.failure(
-                IllegalStateException(formatErrorMessage(userMessage, e), e),
-            )
-        } catch (e: GoogleIdTokenParsingException) {
-            Result.failure(
-                IllegalStateException(
-                    formatErrorMessage("Unable to read Google sign-in token.", e),
-                    e,
-                ),
-            )
         } catch (e: GetCredentialException) {
-            val userMessage = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
-                ?: "Google Sign-In failed. Please try again."
-            Result.failure(
-                IllegalStateException(formatErrorMessage(userMessage, e), e),
-            )
+            if (shouldFallbackToOAuthProvider(e)) {
+                runOAuthProviderFallback(activity = activity, primaryError = e)
+            } else {
+                mapCredentialError(e)
+            }
+        } catch (e: GoogleIdTokenParsingException) {
+            if (shouldFallbackToOAuthProvider(e)) {
+                runOAuthProviderFallback(activity = activity, primaryError = e)
+            } else {
+                Result.failure(
+                    IllegalStateException(
+                        formatErrorMessage("Unable to read Google sign-in token.", e),
+                        e,
+                    ),
+                )
+            }
         } catch (e: Exception) {
-            val userMessage = e.localizedMessage?.takeIf { it.isNotBlank() }
-                ?: "Unable to complete sign-in. Check your connection and try again."
-            Result.failure(
-                IllegalStateException(formatErrorMessage(userMessage, e), e),
-            )
+            mapGenericError(e)
         }
     }
 
@@ -119,6 +106,62 @@ class GoogleAuthManager @Inject constructor(
         runCatching {
             credentialManager.clearCredentialState(ClearCredentialStateRequest())
         }
+    }
+
+    private suspend fun runOAuthProviderFallback(
+        activity: Activity,
+        primaryError: Throwable,
+    ): Result<AuthUser> = try {
+        val provider = OAuthProvider.newBuilder("google.com").build()
+        val authResult = firebaseAuth
+            .startActivityForSignInWithProvider(activity, provider)
+            .await()
+        val user = authResult.user?.toAuthUser()
+            ?: return Result.failure(
+                IllegalStateException("Google Sign-In succeeded but Firebase returned no user."),
+            )
+        Result.success(user)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: FirebaseAuthException) {
+        e.addSuppressed(primaryError)
+        val userMessage = if (e.errorCode == WEB_CONTEXT_CANCELLED_ERROR_CODE) {
+            SIGN_IN_CANCELLED_MESSAGE
+        } else {
+            e.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: "Unable to complete sign-in. Check your connection and try again."
+        }
+        Result.failure(IllegalStateException(formatErrorMessage(userMessage, e), e))
+    } catch (e: Exception) {
+        e.addSuppressed(primaryError)
+        mapGenericError(e)
+    }
+
+    private fun mapCredentialError(e: GetCredentialException): Result<AuthUser> = when (e) {
+        is GetCredentialCancellationException -> Result.failure(
+            IllegalStateException(formatErrorMessage(SIGN_IN_CANCELLED_MESSAGE, e), e),
+        )
+        is NoCredentialException -> {
+            val userMessage = if (BuildConfig.DEBUG) {
+                "No Google credential returned."
+            } else {
+                "No Google account available on this device. Add a Google account in Settings and try again."
+            }
+            Result.failure(IllegalStateException(formatErrorMessage(userMessage, e), e))
+        }
+        else -> {
+            val userMessage = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+                ?: "Google Sign-In failed. Please try again."
+            Result.failure(IllegalStateException(formatErrorMessage(userMessage, e), e))
+        }
+    }
+
+    private fun mapGenericError(e: Exception): Result<AuthUser> {
+        val userMessage = e.localizedMessage?.takeIf { it.isNotBlank() }
+            ?: "Unable to complete sign-in. Check your connection and try again."
+        return Result.failure(
+            IllegalStateException(formatErrorMessage(userMessage, e), e),
+        )
     }
 
     private suspend fun requestGoogleIdToken(
@@ -164,6 +207,41 @@ class GoogleAuthManager @Inject constructor(
         email = email,
         photoUrl = photoUrl?.toString(),
     )
+
+    private companion object {
+        const val SIGN_IN_CANCELLED_MESSAGE = "Sign-in cancelled. Tap below to try again."
+        const val WEB_CONTEXT_CANCELLED_ERROR_CODE = "ERROR_WEB_CONTEXT_CANCELED"
+    }
+}
+
+internal fun shouldFallbackToOAuthProvider(error: Throwable): Boolean = when (error) {
+    is CancellationException -> false
+    is GetCredentialCancellationException -> {
+        val detail = extractErrorDetail(error).orEmpty()
+        detail.contains("[16]") ||
+            detail.contains("reauth", ignoreCase = true) ||
+            detail.contains("[28444]") ||
+            detail.contains("developer console", ignoreCase = true)
+    }
+    is NoCredentialException -> true
+    is GetCredentialException -> true
+    is GoogleIdTokenParsingException -> true
+    else -> false
+}
+
+internal fun extractErrorDetail(error: Throwable): String? {
+    val credentialErrorMessage = (error as? GetCredentialException)
+        ?.errorMessage
+        ?.toString()
+        ?.takeIf { it.isNotBlank() }
+    val exceptionMessage = error.localizedMessage?.takeIf { it.isNotBlank() }
+        ?: error.message?.takeIf { it.isNotBlank() }
+    return when {
+        credentialErrorMessage != null &&
+            exceptionMessage != null &&
+            credentialErrorMessage != exceptionMessage -> "$credentialErrorMessage | $exceptionMessage"
+        else -> credentialErrorMessage ?: exceptionMessage
+    }
 }
 
 internal fun formatErrorMessage(
@@ -172,18 +250,7 @@ internal fun formatErrorMessage(
     isDebug: Boolean = BuildConfig.DEBUG,
 ): String {
     if (!isDebug) return userMessage
-    val credentialErrorMessage = (error as? GetCredentialException)
-        ?.errorMessage
-        ?.toString()
-        ?.takeIf { it.isNotBlank() }
-    val exceptionMessage = error.localizedMessage?.takeIf { it.isNotBlank() }
-        ?: error.message?.takeIf { it.isNotBlank() }
-    val detail = when {
-        credentialErrorMessage != null &&
-            exceptionMessage != null &&
-            credentialErrorMessage != exceptionMessage -> "$credentialErrorMessage | $exceptionMessage"
-        else -> credentialErrorMessage ?: exceptionMessage
-    }
+    val detail = extractErrorDetail(error)
     val diagnostic = if (detail != null) {
         "${error.javaClass.simpleName}: $detail"
     } else {
