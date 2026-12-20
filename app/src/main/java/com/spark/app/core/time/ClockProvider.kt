@@ -2,6 +2,7 @@ package com.spark.app.core.time
 
 import java.time.Clock
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
@@ -16,6 +17,12 @@ interface ClockProvider {
     fun today(): LocalDate
     fun nowEpochMs(): Long
     fun currentZoneId(): ZoneId
+
+    /**
+     * Returns the current local hour of day (`0..23`) for time-aware FlameMood states.
+     */
+    fun currentHour(): Int =
+        Instant.ofEpochMilli(nowEpochMs()).atZone(currentZoneId()).hour
 
     /**
      * Returns the Monday of the current local week for Weekly Quest cycle keying.

@@ -27,7 +27,7 @@ import com.spark.app.feature.auth.AuthScreen
 import com.spark.app.feature.progress.ProgressPlaceholderScreen
 import com.spark.app.feature.projects.ProjectsPlaceholderScreen
 import com.spark.app.feature.study.StudyPlaceholderScreen
-import com.spark.app.feature.today.TodayPlaceholderScreen
+import com.spark.app.feature.today.TodayScreen
 
 @Composable
 fun SparkNavHost(
@@ -66,7 +66,6 @@ fun SparkNavHost(
 
         is AppSessionState.SignedIn -> {
             SignedInShell(
-                state = state,
                 onSignOut = sessionViewModel::signOut,
                 modifier = modifier,
             )
@@ -76,7 +75,6 @@ fun SparkNavHost(
 
 @Composable
 private fun SignedInShell(
-    state: AppSessionState.SignedIn,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -104,11 +102,7 @@ private fun SignedInShell(
                 .weight(1f),
         ) {
             composable<TodayRoute> {
-                TodayPlaceholderScreen(
-                    user = state.user,
-                    profile = state.profile,
-                    isInitializing = state.isInitializing,
-                    initError = state.initError,
+                TodayScreen(
                     onSignOut = onSignOut,
                 )
             }

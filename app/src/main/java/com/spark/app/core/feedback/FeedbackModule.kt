@@ -1,5 +1,7 @@
 package com.spark.app.core.feedback
 
+import com.spark.app.data.local.SparkPreferences
+import com.spark.app.data.local.SparkPreferencesDataStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -15,4 +17,10 @@ abstract class FeedbackModule {
     abstract fun bindFeedbackController(
         impl: AndroidFeedbackController,
     ): FeedbackController
+
+    @Binds
+    @Singleton
+    abstract fun bindSparkPreferences(
+        impl: SparkPreferencesDataStore,
+    ): SparkPreferences
 }

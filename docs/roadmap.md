@@ -51,15 +51,15 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
 ---
 
 ## Phase 3: Today Tab & Daily Routines
-- [ ] **T3.1 — Daily Routine CRUD & Manager Screen**
+- [x] **T3.1 — Daily Routine CRUD & Manager Screen**
   - Build Routine creation/edit sheet (Title, `Morning`/`Day`/`Night` slot, `Check` vs `Counter` mode + target count).
   - **Done when:** User can create, edit, and delete daily routines synced to Firestore.
-- [ ] **T3.2 — Today Screen: Hero Header & Routine Strip**
+- [x] **T3.2 — Today Screen: Hero Header & Routine Strip**
   - Build top stats bar (`XP ⚡`, `Streak`, `Freezes` + Settings trigger).
   - Build `SparkMascot` hero card showing live Spark/Blaze progress bars.
   - Build time-aware Routine Strip showing `Morning`, `Day`, `Night` routines with check/counter interaction and individual `miniStreak` badges (no "days until milestone" indicators).
   - **Done when:** Checking/incrementing routines updates Firestore immediately and awards 0 direct XP (awards milestone XP + celebration only on hitting milestones).
-- [ ] **T3.3 — Unified Today To-Do List**
+- [x] **T3.3 — Unified Today To-Do List**
   - Build manual task add bar/modal (Title + S/M/L size optional default S).
   - Render `TactileCard.Compact` rows displaying source color pill (Study/Project/Manual), bidirectional completion sync, and delete/unpin actions.
   - Trigger `StreakEngine` evaluation immediately on every completion.
