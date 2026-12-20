@@ -52,90 +52,126 @@ com.spark.app
 └── navigation/
     ├── SparkNavHost.kt
     └── SparkRoutes.kt
-users/{uid}                           # UserProfileDoc
-  ├── displayName, photoUrl
-  ├── totalXp: Long
-  ├── currentRankLevel: Int
-  ├── mainStreakCount: Int
-  ├── mainConsecutiveNoFreezeDays: Int
-  ├── blazeConsecutiveNoFreezeDays: Int
-  ├── mainFreezeCount: Int            # Max 3
-  ├── routineFreezeCount: Int         # Max 3 (Shared Routine Wallet)
-  ├── routineConsecutiveDays: Int     # Tracks 7-day recharge for routine freeze
-  ├── xpBoosterExpiresAt: Timestamp?  # Active 24h 2x XP booster from Chest overflow
-  ├── lastEvaluatedDate: String       # "YYYY-MM-DD" for idempotent daily rollover
+```
+
+---
+
+## 3. Cloud Firestore Schema & Offline Persistence Strategy
+
+### 3.1 Offline-First Persistence Strategy
+- **Single Source of Truth:** Cloud Firestore serves as the sole persistence layer for user data (no local Room mirror in MVP, avoiding dual-database conflict bugs).
+- **Unlimited Persistent Local Cache:** The `@Singleton FirebaseFirestore` instance is configured with `PersistentCacheSettings` and `FirebaseFirestoreSettings.CACHE_SIZE_UNLIMITED`. Every read is served immediately from local disk when offline, and every write is applied optimistically to the local cache and queued for automatic background sync upon reconnect.
+- **Reactive Streams:** All repositories expose cold `Flow<T>` streams built on Firestore snapshot listeners via `callbackFlow` (`awaitClose { registration.remove() }`). Listeners emit immediately from local cache and update seamlessly when remote changes arrive.
+- **Date & Enum Representation:**
+  - Calendar dates are stored as ISO-8601 strings (`"YYYY-MM-DD"`) rather than timestamps so local-day boundaries (`00:00` rollover, Monday quest reset) are timezone-safe and lexicographically sortable.
+  - Enums are stored as uppercase string names (`"SPARK"`, `"MORNING"`, `"READ"`) with defensive fallback parsing in pure DTO mappers.
+- **Atomic Rollovers:** Multi-document state transitions (such as midnight rollover freeze consumption, routine resets, and exam `AWAITING_SCORE` updates) execute inside idempotent Firestore `WriteBatch` operations guarded by `users/{uid}.lastRolloverDate`.
+
+### 3.2 Collection & Document Schema
+All user data is strictly scoped under `users/{uid}` to support single-player personal accounts and clean Firestore security rules (`request.auth.uid == uid`).
+
+```text
+users/{uid}                             # UserProfileDto
+  ├── displayName: String
+  ├── photoUrl: String?
+  ├── xp: Long                          # Total combined Rank XP
+  ├── rank: Int                         # Current Rank level (1-based)
+  ├── currentStreak: Int
+  ├── longestStreak: Int
+  ├── mainFreezes: Int                  # Main Streak Freeze wallet (max 3)
+  ├── routineFreezes: Int               # Shared Routine Freeze wallet (max 3)
+  ├── consecutiveSparkDays: Int         # No-freeze Spark days (7 -> +1 Main Freeze)
+  ├── consecutiveBlazeDays: Int         # No-freeze Blaze days (7 -> +2 Main Freezes)
+  ├── consecutiveRoutineDays: Int       # Routine consistency days (7 -> +1 Routine Freeze)
+  ├── xpBoosterExpiresAtEpochMs: Long?  # Active 24h 2x XP booster (Chest overflow)
+  ├── lastRolloverDate: String?         # "YYYY-MM-DD" for idempotent daily rollover
   │
-  ├── daily_logs/{YYYY-MM-DD}         # DailyLogDoc (tracks daily state & streak calendar)
+  ├── dailyLogs/{YYYY-MM-DD}            # DailyLogDto (daily streak & calendar history)
+  │     ├── date: String                # "YYYY-MM-DD"
   │     ├── studyMinutesLogged: Int
-  │     ├── streakStatus: "NONE" | "SPARK" | "BLAZE" | "FROZEN"
-  │     ├── blazeBonusAwarded: Boolean
+  │     ├── tasksTotal: Int
+  │     ├── tasksCompleted: Int
+  │     ├── streakState: String         # "NONE" | "SPARK" | "BLAZE" | "FROZEN"
+  │     └── blazeBonusAwarded: Boolean
   │
-  ├── today_tasks/{taskId}            # TodayTaskDoc (Unified Today To-Do List)
+  ├── todayTasks/{taskId}               # TodayTaskDto (Unified Today To-Do List)
   │     ├── title: String
-  │     ├── dateKey: String           # "YYYY-MM-DD"
+  │     ├── size: String                # "S" | "M" | "L" (default "S")
   │     ├── isCompleted: Boolean
-  │     ├── completedAt: Timestamp?
-  │     ├── sourceType: "MANUAL" | "HOMEWORK" | "EXAM_STAGE" | "PROJECT_TASK"
-  │     ├── sourceId: String?         # Foreign ref for bidirectional sync
-  │     ├── sourceSubMeta: String?    # e.g., "READ" | "PRACTICE" | "REVIEW" for exam chapters
-  │     ├── size: "S" | "M" | "L"     # Default "S" for manual/homework
-  │     ├── colorHex: String?         # Subject or Project color tag
+  │     ├── sourceType: String          # "MANUAL" | "HOMEWORK" | "EXAM_STAGE" | "PROJECT_TASK"
+  │     ├── sourceId: String?           # Foreign ref for bidirectional sync
+  │     ├── examStage: String?          # "READ" | "PRACTICE" | "REVIEW" (for EXAM_STAGE)
+  │     ├── colorKey: String?           # Optional subject or project color tag
+  │     └── createdDate: String         # "YYYY-MM-DD"
   │
-  ├── books/{bookId}                  # BookDoc
-  │     ├── name: String
-  │     ├── colorHex: String
-  │     ├── chapters: List<{ index: Int, title: String }>
-  │
-  ├── homeworks/{homeworkId}          # HomeworkDoc
-  │     ├── bookId: String
+  ├── routines/{routineId}              # RoutineDto (Everyday habits)
   │     ├── title: String
-  │     ├── dueDate: String           # "YYYY-MM-DD"
-  │     ├── isCompleted: Boolean
-  │
-  ├── exams/{examId}                  # ExamDoc
-  │     ├── bookId: String
-  │     ├── title: String
-  │     ├── examDate: String          # "YYYY-MM-DD"
-  │     ├── status: "UPCOMING" | "AWAITING_SCORE" | "ARCHIVED"
-  │     ├── score: Int?               # 1..20
-  │     ├── chapters: List<{ chapterIndex: Int, readDone: Boolean, practiceDone: Boolean, reviewDone: Boolean }>
-  │
-  ├── study_sessions/{sessionId}      # StudySessionDoc
-  │     ├── dateKey: String
-  │     ├── bookId: String
-  │     ├── linkedEntityId: String?   # Optional examId or homeworkId
-  │     ├── mode: "POMODORO" | "STOPWATCH"
-  │     ├── durationMinutes: Int
-  │     ├── deepFocusEarned: Boolean
-  │     ├── tag: "READING" | "PRACTICE" | "REVIEW" | "HOMEWORK"
-  │     ├── note: String?
-  │     ├── xpEarned: Int
-  │
-  ├── projects/{projectId}            # ProjectDoc
-  │     ├── title: String
-  │     ├── colorHex: String
-  │     ├── deadline: String?
-  │     ├── isCleared: Boolean
-  │     └── tasks/{projectTaskId}     # ProjectTaskDoc (Subcollection)
-  │           ├── title: String
-  │           ├── size: "S" | "M" | "L"
-  │           ├── isCompleted: Boolean
-  │
-  ├── routines/{routineId}            # RoutineDoc
-  │     ├── title: String
-  │     ├── timeSlot: "MORNING" | "DAY" | "NIGHT"
-  │     ├── type: "CHECK" | "COUNTER"
-  │     ├── targetCount: Int          # 1 for CHECK, N for COUNTER
-  │     ├── currentCountToday: Int
-  │     ├── lastCompletedDate: String?
+  │     ├── slot: String                # "MORNING" | "DAY" | "NIGHT"
+  │     ├── mode: String                # "CHECK" | "COUNTER"
+  │     ├── targetCount: Int            # 1 for CHECK, N for COUNTER
+  │     ├── currentCount: Int
+  │     ├── isCompletedToday: Boolean
   │     ├── miniStreak: Int
-  │     ├── highestMilestoneAwarded: Int # Prevents duplicate 14d/30d XP payouts
+  │     ├── lastCompletedDate: String?  # "YYYY-MM-DD"
+  │     └── highestMilestoneAwarded: Int # Prevents duplicate 14d/30d/60d XP payouts
   │
-  ├── weekly_quests/{YYYY-Www}        # WeeklyQuestCycleDoc
-  │     ├── rerollUsed: Boolean
-  │     ├── chestClaimed: Boolean
-  │     ├── quests: List<{ id, tier: "BRONZE"|"SILVER"|"GOLD", metricType, target, progress, completed, xpReward }>
+  ├── books/{bookId}                    # BookDto (Book -> Chapter, flat 2-level hierarchy)
+  │     ├── name: String
+  │     ├── colorKey: String
+  │     └── chapters: List<ChapterDto>  # [{ index: Int, title: String }]
   │
-  └── achievements/{achievementId}    # AchievementProgressDoc
-        ├── currentValue: Long
-        ├── unlockedLevel: Int        # 0..8
+  ├── homework/{homeworkId}             # HomeworkDto
+  │     ├── bookId: String
+  │     ├── title: String
+  │     ├── dueDate: String             # "YYYY-MM-DD"
+  │     ├── isCompleted: Boolean
+  │     └── linkedTodayTaskId: String?  # Ref when pushed via "+ Today"
+  │
+  ├── exams/{examId}                    # ExamDto (3-stage chapter mastery)
+  │     ├── bookId: String
+  │     ├── title: String
+  │     ├── examDate: String            # "YYYY-MM-DD"
+  │     ├── status: String              # "UPCOMING" | "AWAITING_SCORE" | "ARCHIVED"
+  │     ├── score: Int?                 # 1..20 (logged via Drum Wheel Picker)
+  │     └── chapters: List<ExamChapterProgressDto>
+  │           # [{ chapterIndex: Int, read: Boolean, practice: Boolean, review: Boolean }]
+  │
+  ├── projects/{projectId}              # ProjectDto (Flat Project -> Task list)
+  │     ├── title: String
+  │     ├── colorKey: String
+  │     ├── deadline: String?           # Optional "YYYY-MM-DD"
+  │     ├── isCleared: Boolean          # True once final task closes (+150 XP bonus)
+  │     └── tasks: List<ProjectTaskDto>
+  │           # [{ id: String, title: String, size: "S"|"M"|"L", isCompleted: Boolean, linkedTodayTaskId: String? }]
+  │
+  ├── weeklyQuests/{YYYY-MM-DD}         # WeeklyQuestCycleDto (keyed by Monday weekStartDate)
+  │     ├── weekStartDate: String       # Monday "YYYY-MM-DD"
+  │     ├── isChestUnlocked: Boolean
+  │     ├── isChestClaimed: Boolean
+  │     ├── rerollUsed: Boolean         # 1 free reroll per week
+  │     └── quests: List<WeeklyQuestDto>
+  │           # [{ id: String, weekStartDate: String, tier: "BRONZE"|"SILVER"|"GOLD",
+  │           #    type: String, target: Int, progress: Int, isCompleted: Boolean, isRerolled: Boolean }]
+  │
+  ├── achievements/{achievementId}      # AchievementDto (All 8-tier achievements visible Day 1)
+  │     ├── category: String            # STUDY_HOURS | EXAM_MASTERY | HIGH_GRADES | TASKS_COMPLETED |
+  │     │                               # PROJECTS_CLEARED | BLAZE_DAYS | STREAK_LENGTH | ROUTINE_CONSISTENCY
+  │     ├── currentLevel: Int           # 0..8 (8 unlockable visual/XP tiers: 1..8)
+  │     └── currentProgress: Long
+  │
+  └── studySessions/{sessionId}         # StudySessionDto (Study Focus Timer logs)
+        ├── date: String                # "YYYY-MM-DD"
+        ├── bookId: String
+        ├── linkedEntityId: String?     # Optional examId or homeworkId
+        ├── mode: String                # "POMODORO" | "STOPWATCH"
+        ├── durationMinutes: Int
+        ├── deepFocusEarned: Boolean    # True if user stayed in-app (+25% XP bonus)
+        ├── tag: String                 # "READING" | "PRACTICE" | "REVIEW" | "HOMEWORK"
+        ├── note: String?
+        └── xpEarned: Int
+```
+
+### 3.3 Security & Indexing Notes
+- **User Isolation:** All queries operate strictly on subcollections under `users/{uid}`, requiring no cross-user composite indexes.
+- **Embedded Lists vs. Subcollections:** `Book.chapters`, `Exam.chapters`, `Project.tasks`, and `WeeklyQuestCycle.quests` are stored as bounded embedded arrays inside their parent documents. This guarantees single-listener real-time updates, eliminates N+1 subcollection subscriptions, and keeps parent-level transitions (e.g., `Project.isCleared`, `WeeklyChestState.isUnlocked`) atomic offline.
+

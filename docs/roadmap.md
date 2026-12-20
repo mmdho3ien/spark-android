@@ -33,7 +33,7 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
   - Implement `GoogleAuthManager` via Credential Manager + `FirebaseAuth`.
   - Build clean dark `AuthScreen` featuring `SparkMascot`, Spark condensed branding, and a single `PrimaryPillButton` ("Continue with Google").
   - **Done when:** User signs in with Google, session persists across restarts, and initial `UserProfileDoc` is provisioned in Firestore.
-- [ ] **T2.2 — Offline-First Firestore Setup & Domain Models**
+- [x] **T2.2 — Offline-First Firestore Setup & Domain Models**
   - Enable Firestore offline persistence with unlimited cache size.
   - Define all Kotlin domain models and Firestore DTO mappers specified in `docs/ARCHITECTURE.md`.
   - **Done when:** Repositories expose reactive `Flow<T>` streams that work offline and sync on reconnect.
