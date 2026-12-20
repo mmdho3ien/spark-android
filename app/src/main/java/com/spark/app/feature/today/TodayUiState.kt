@@ -12,6 +12,10 @@ import com.spark.app.domain.model.StreakState
 import com.spark.app.domain.model.TaskSize
 import com.spark.app.domain.model.TodayTask
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 /**
  * Grouped routines for a single time-of-day bucket (`Morning`, `Day`, `Night`).
  */
@@ -29,8 +33,10 @@ data class RoutineSlotGroup(
 data class HeroFlameUiState(
     val flameMood: FlameMood = FlameMood.MORNING_CALM,
     val streakState: StreakState = StreakState.NONE,
-    val headline: String = "Ignite Today's Spark",
-    val subtitle: String = "Complete 50% of tasks & 30m study",
+    val headline: String = "Ignite Day 1",
+    val subtitle: String = "50% tasks & 30m study to spark",
+    val isStreakAtRisk: Boolean = false,
+    val isDayOnePrompt: Boolean = true,
     val tasksCompleted: Int = 0,
     val tasksTotal: Int = 0,
     val studyMinutesLogged: Int = 0,
@@ -90,6 +96,7 @@ data class TodayBannerMessage(
 @Immutable
 data class TodayUiState(
     val isLoading: Boolean = true,
+    val todayDateLabel: String = "",
     val displayName: String = "Spark User",
     val email: String? = null,
     val totalXp: Long = 0L,
@@ -115,6 +122,15 @@ data class TodayUiState(
     val tasksTotalCount: Int get() = todayTasks.size
 }
 
+private val TODAY_HEADER_DATE_FORMATTER: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE · MMM d", Locale.US)
+
+/**
+ * Formats a local date as a crisp uppercase editorial eyebrow, e.g. `SUN · DEC 20`.
+ */
+fun formatTodayDateLabel(date: LocalDate): String =
+    date.format(TODAY_HEADER_DATE_FORMATTER).uppercase(Locale.US)
+
 /**
  * Pure helper resolving [FlameMood] from today's settled/live [StreakState] and local hour (`0..23`).
  */
@@ -135,7 +151,11 @@ fun resolveFlameMood(
 }
 
 /**
- * Builds the [HeroFlameUiState] from a [StreakProgressSnapshot], settled [StreakState], and local hour.
+ * Builds the [HeroFlameUiState] from a [StreakProgressSnapshot], settled [StreakState],
+ * current streak count, and local hour.
+ *
+ * When `currentStreak == 0` and Spark is not yet met, always displays an inviting `"Ignite Day 1"`
+ * state instead of alarming `"Streak in Danger"` warning text.
  */
 fun buildHeroFlameUiState(
     snapshot: StreakProgressSnapshot,
@@ -144,35 +164,46 @@ fun buildHeroFlameUiState(
     tasksTotal: Int,
     studyMinutesLogged: Int,
     localHour: Int,
+    currentStreak: Int = 0,
 ): HeroFlameUiState {
-    val mood = resolveFlameMood(effectiveStreakState, localHour)
-    val headline = when (mood) {
-        FlameMood.BLAZE_ACTIVE -> "Blaze Active"
-        FlameMood.SPARK_SECURED -> "Spark Secured"
-        FlameMood.NIGHT_CRITICAL -> "Streak in Danger"
-        FlameMood.EVENING_ANNOYED -> "Evening Push"
-        FlameMood.MIDDAY_FROWN -> "Keep Moving"
-        FlameMood.MORNING_CALM -> "Ignite Today's Spark"
+    val rawMood = resolveFlameMood(effectiveStreakState, localHour)
+    val isQualified = effectiveStreakState == StreakState.SPARK || effectiveStreakState == StreakState.BLAZE
+    val isDayOne = currentStreak == 0 && !isQualified
+
+    val displayMood = if (isDayOne) FlameMood.MORNING_CALM else rawMood
+    val isStreakAtRisk = !isQualified && currentStreak > 0 && rawMood == FlameMood.NIGHT_CRITICAL
+
+    val headline = when {
+        effectiveStreakState == StreakState.BLAZE -> "Blaze Active"
+        effectiveStreakState == StreakState.SPARK -> "Spark Secured"
+        isDayOne -> "Ignite Day 1"
+        isStreakAtRisk -> "Streak in Danger"
+        rawMood == FlameMood.EVENING_ANNOYED -> "Evening Push"
+        rawMood == FlameMood.MIDDAY_FROWN -> "Keep Moving"
+        else -> "Ignite Today's Spark"
     }
-    val subtitle = when (mood) {
-        FlameMood.BLAZE_ACTIVE -> "+50% Bonus Daily XP active on all rewards"
-        FlameMood.SPARK_SECURED -> if (snapshot.meetsBlazeTaskFloor) {
-            "Push to 80% tasks & 90m study for Blaze"
+    val subtitle = when {
+        effectiveStreakState == StreakState.BLAZE -> "+50% Bonus Daily XP active"
+        effectiveStreakState == StreakState.SPARK -> if (snapshot.meetsBlazeTaskFloor) {
+            "Push to 80% tasks & 90m for Blaze"
         } else {
-            "Add ${StreakEngine.BLAZE_MIN_TASKS - tasksTotal} more task(s) to unlock Blaze"
+            "Add ${StreakEngine.BLAZE_MIN_TASKS - tasksTotal} more task(s) for Blaze"
         }
-        FlameMood.NIGHT_CRITICAL -> "Finish 50% tasks & 30m study before midnight"
-        FlameMood.EVENING_ANNOYED -> "Lock in your Spark before night falls"
-        FlameMood.MIDDAY_FROWN -> "Halfway through the day — build momentum"
-        FlameMood.MORNING_CALM -> "Hit 50% tasks & 30m study to ignite Spark"
+        isDayOne -> "Hit 50% tasks & 30m study to start"
+        isStreakAtRisk -> "Finish 50% tasks & 30m before midnight"
+        rawMood == FlameMood.EVENING_ANNOYED -> "Lock in your Spark before night"
+        rawMood == FlameMood.MIDDAY_FROWN -> "Build momentum toward today's Spark"
+        else -> "Hit 50% tasks & 30m study to spark"
     }
-    val isBlazeTargetMode = effectiveStreakState == StreakState.SPARK || effectiveStreakState == StreakState.BLAZE
+    val isBlazeTargetMode = isQualified
 
     return HeroFlameUiState(
-        flameMood = mood,
+        flameMood = displayMood,
         streakState = effectiveStreakState,
         headline = headline,
         subtitle = subtitle,
+        isStreakAtRisk = isStreakAtRisk,
+        isDayOnePrompt = isDayOne,
         tasksCompleted = tasksCompleted,
         tasksTotal = tasksTotal,
         studyMinutesLogged = studyMinutesLogged,

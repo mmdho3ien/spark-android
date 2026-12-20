@@ -118,6 +118,7 @@ class TodayViewModel @Inject constructor(
         if (session == null) {
             TodayUiState(
                 isLoading = true,
+                todayDateLabel = formatTodayDateLabel(clockProvider.today()),
                 hapticsEnabled = hapticsEnabled,
                 soundEnabled = soundEnabled,
                 showSettingsSheet = modal.showSettingsSheet,
@@ -138,7 +139,10 @@ class TodayViewModel @Inject constructor(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = TodayUiState(isLoading = true),
+        initialValue = TodayUiState(
+            isLoading = true,
+            todayDateLabel = formatTodayDateLabel(clockProvider.today()),
+        ),
     )
 
     private fun buildUiState(
@@ -174,6 +178,7 @@ class TodayViewModel @Inject constructor(
             tasksTotal = tasksTotal,
             studyMinutesLogged = studyMinutes,
             localHour = clockProvider.currentHour(),
+            currentStreak = profile.currentStreak,
         )
 
         val routineGroups = listOf(
@@ -196,6 +201,7 @@ class TodayViewModel @Inject constructor(
 
         return TodayUiState(
             isLoading = false,
+            todayDateLabel = formatTodayDateLabel(clockProvider.today()),
             displayName = profile.displayName.ifBlank { session.user.displayName.ifBlank { "Spark User" } },
             email = session.user.email,
             totalXp = profile.xp,

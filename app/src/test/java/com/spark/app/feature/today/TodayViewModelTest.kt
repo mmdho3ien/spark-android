@@ -367,6 +367,43 @@ class TodayViewModelTest {
 
         job.cancel()
     }
+
+    @Test
+    fun `hero headline shows Ignite Day 1 for zero streak at late night and Streak in Danger only for active streak`() = runTest(testDispatcher) {
+        val lateClock = FakeTodayClockProvider(date = today, hour = 22)
+        clock = lateClock
+
+        // Zero streak at 22:00 -> inviting Ignite Day 1 (never Streak in Danger)
+        profileRepo = FakeTodayUserProfileRepository(
+            UserProfile(uid = testUid, displayName = "Alex Spark", xp = 0L, rank = 1, currentStreak = 0, mainFreezes = 0),
+        )
+        val zeroStreakVm = createViewModel()
+        val zeroJob = launch { zeroStreakVm.uiState.collect {} }
+        advanceUntilIdle()
+
+        val zeroHero = zeroStreakVm.uiState.value.hero
+        assertEquals("SUN · DEC 20", zeroStreakVm.uiState.value.todayDateLabel)
+        assertEquals("Ignite Day 1", zeroHero.headline)
+        assertTrue(zeroHero.isDayOnePrompt)
+        assertFalse(zeroHero.isStreakAtRisk)
+        assertEquals(FlameMood.MORNING_CALM, zeroHero.flameMood)
+        zeroJob.cancel()
+
+        // Active streak (> 0) at 22:00 without Spark -> Streak in Danger
+        profileRepo = FakeTodayUserProfileRepository(
+            UserProfile(uid = testUid, displayName = "Alex Spark", xp = 120L, rank = 2, currentStreak = 4, mainFreezes = 1),
+        )
+        val activeStreakVm = createViewModel()
+        val activeJob = launch { activeStreakVm.uiState.collect {} }
+        advanceUntilIdle()
+
+        val activeHero = activeStreakVm.uiState.value.hero
+        assertEquals("Streak in Danger", activeHero.headline)
+        assertFalse(activeHero.isDayOnePrompt)
+        assertTrue(activeHero.isStreakAtRisk)
+        assertEquals(FlameMood.NIGHT_CRITICAL, activeHero.flameMood)
+        activeJob.cancel()
+    }
 }
 
 // region Lightweight In-Memory Fakes
