@@ -8,12 +8,13 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.spark.app.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +25,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * One-Tap Google Sign-In manager backed by Android Credential Manager and [FirebaseAuth].
+ * Google Sign-In manager backed by Android Credential Manager and [FirebaseAuth].
  */
 @Singleton
 class GoogleAuthManager @Inject constructor(
@@ -68,31 +69,33 @@ class GoogleAuthManager @Inject constructor(
             throw e
         } catch (_: GetCredentialCancellationException) {
             Result.failure(IllegalStateException("Sign-in cancelled. Tap below to try again."))
-        } catch (_: NoCredentialException) {
+        } catch (e: NoCredentialException) {
+            val userMessage = if (BuildConfig.DEBUG) {
+                "No Google credential returned."
+            } else {
+                "No Google account available on this device. Add a Google account in Settings and try again."
+            }
             Result.failure(
-                IllegalStateException(
-                    "No Google account available on this device. Add a Google account in Settings and try again.",
-                ),
+                IllegalStateException(formatErrorMessage(userMessage, e), e),
             )
         } catch (e: GoogleIdTokenParsingException) {
             Result.failure(
-                IllegalStateException("Unable to read Google sign-in token.", e),
+                IllegalStateException(
+                    formatErrorMessage("Unable to read Google sign-in token.", e),
+                    e,
+                ),
             )
         } catch (e: GetCredentialException) {
+            val userMessage = e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+                ?: "Google Sign-In failed. Please try again."
             Result.failure(
-                IllegalStateException(
-                    e.errorMessage?.toString()?.takeIf { it.isNotBlank() }
-                        ?: "Google Sign-In failed. Please try again.",
-                    e,
-                ),
+                IllegalStateException(formatErrorMessage(userMessage, e), e),
             )
         } catch (e: Exception) {
+            val userMessage = e.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: "Unable to complete sign-in. Check your connection and try again."
             Result.failure(
-                IllegalStateException(
-                    e.localizedMessage?.takeIf { it.isNotBlank() }
-                        ?: "Unable to complete sign-in. Check your connection and try again.",
-                    e,
-                ),
+                IllegalStateException(formatErrorMessage(userMessage, e), e),
             )
         }
     }
@@ -108,24 +111,10 @@ class GoogleAuthManager @Inject constructor(
         activityContext: Context,
         webClientId: String,
     ): String {
-        val response = try {
-            credentialManager.getCredential(
-                context = activityContext,
-                request = buildGoogleCredentialRequest(
-                    webClientId = webClientId,
-                    filterByAuthorizedAccounts = true,
-                ),
-            )
-        } catch (_: NoCredentialException) {
-            // Fall back to full Google account picker when no previously authorized account exists.
-            credentialManager.getCredential(
-                context = activityContext,
-                request = buildGoogleCredentialRequest(
-                    webClientId = webClientId,
-                    filterByAuthorizedAccounts = false,
-                ),
-            )
-        }
+        val response = credentialManager.getCredential(
+            context = activityContext,
+            request = buildSignInWithGoogleRequest(webClientId = webClientId),
+        )
 
         val credential = response.credential
         if (credential is CustomCredential &&
@@ -137,18 +126,11 @@ class GoogleAuthManager @Inject constructor(
         throw IllegalStateException("Unexpected credential type received from Google Sign-In.")
     }
 
-    private fun buildGoogleCredentialRequest(
-        webClientId: String,
-        filterByAuthorizedAccounts: Boolean,
-    ): GetCredentialRequest {
-        val googleIdOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(filterByAuthorizedAccounts)
-            .setServerClientId(webClientId)
-            .setAutoSelectEnabled(filterByAuthorizedAccounts)
-            .build()
+    private fun buildSignInWithGoogleRequest(webClientId: String): GetCredentialRequest {
+        val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
 
         return GetCredentialRequest.Builder()
-            .addCredentialOption(googleIdOption)
+            .addCredentialOption(signInWithGoogleOption)
             .build()
     }
 
@@ -158,4 +140,25 @@ class GoogleAuthManager @Inject constructor(
         email = email,
         photoUrl = photoUrl?.toString(),
     )
+}
+
+internal fun formatErrorMessage(
+    userMessage: String,
+    error: Throwable,
+    isDebug: Boolean = BuildConfig.DEBUG,
+): String {
+    if (!isDebug) return userMessage
+    val detail = error.localizedMessage?.takeIf { it.isNotBlank() }
+        ?: (error as? GetCredentialException)?.errorMessage?.toString()?.takeIf { it.isNotBlank() }
+        ?: error.message?.takeIf { it.isNotBlank() }
+    val diagnostic = if (detail != null) {
+        "${error.javaClass.simpleName}: $detail"
+    } else {
+        error.javaClass.simpleName
+    }
+    return if (detail != null && userMessage == detail) {
+        diagnostic
+    } else {
+        "$userMessage ($diagnostic)"
+    }
 }
