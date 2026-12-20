@@ -6,17 +6,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.spark.app.core.designsystem.DesignSystemShowcaseScreen
+import com.spark.app.core.designsystem.SparkTheme
+import com.spark.app.core.feedback.FeedbackController
+import com.spark.app.data.local.SparkPreferencesDataStore
 import dagger.hilt.android.AndroidEntryPoint
-
-private val MidnightInkCanvas = Color(0xFF0B0B14)
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var preferencesDataStore: SparkPreferencesDataStore
+
+    @Inject
+    lateinit var feedbackController: FeedbackController
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -26,11 +35,26 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MidnightInkCanvas),
+            val hapticsEnabled by preferencesDataStore.hapticsEnabled.collectAsStateWithLifecycle(
+                initialValue = true,
             )
+            val soundEnabled by preferencesDataStore.soundEnabled.collectAsStateWithLifecycle(
+                initialValue = true,
+            )
+            val scope = rememberCoroutineScope()
+
+            SparkTheme(feedbackController = feedbackController) {
+                DesignSystemShowcaseScreen(
+                    hapticsEnabled = hapticsEnabled,
+                    soundEnabled = soundEnabled,
+                    onHapticsChanged = { enabled ->
+                        scope.launch { preferencesDataStore.setHapticsEnabled(enabled) }
+                    },
+                    onSoundChanged = { enabled ->
+                        scope.launch { preferencesDataStore.setSoundEnabled(enabled) }
+                    },
+                )
+            }
         }
     }
 }

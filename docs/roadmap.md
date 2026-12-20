@@ -9,13 +9,13 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
   - Initialize Kotlin Android project (`minSdk = 26`, `targetSdk = 35`) with Jetpack Compose Foundation, Navigation Compose, Hilt, Coroutines, DataStore, WorkManager, Jetpack Glance, Firebase BOM (`firebase-auth`, `firebase-firestore`), and Credential Manager.
   - Configure `Barlow Condensed` (700/800/900) and `Plus Jakarta Sans` (500/600/700) font resources in `res/font/`.
   - **Done when:** Clean Gradle sync & empty dark `#0B0B14` activity launches edge-to-edge with dark status/nav bars.
-- [ ] **T1.2 — Design Tokens & Theme Wrapper (`SparkTheme`)**
+- [x] **T1.2 — Design Tokens & Theme Wrapper (`SparkTheme`)**
   - Implement `SparkColors`, `SparkTypography`, `SparkSpacing`, and `CompositionLocalProvider` matching `docs/DESIGN_SYSTEM.md` (zero orange, strict Midnight Ink palette).
   - **Done when:** All tokens are accessible via `SparkTheme.colors` and `SparkTheme.typography` without relying on Material 3 defaults.
-- [ ] **T1.3 — Haptic & Sound Feedback Engine**
+- [x] **T1.3 — Haptic & Sound Feedback Engine**
   - Build `SparkPreferencesDataStore` (`hapticsEnabled`, `soundEnabled`) and `FeedbackController` (light tactile click, wheel tick, success chime/burst).
   - **Done when:** Triggering feedback respects DataStore toggles safely.
-- [ ] **T1.4 — Core Tactile Components**
+- [x] **T1.4 — Core Tactile Components**
   - Build `TactileCard` (`Standard` & `Compact` variants with `4dp` bottom lip and `3dp` press physics), `PrimaryPillButton`, `SoftElevatedCard`, `ThickProgressBar`, and `InvertedToggleSwitch`.
   - **Done when:** Preview gallery displays all components with crisp tactile press-down animation and haptic feedback.
 - [ ] **T1.5 — Drum Wheel Picker & Minimal Bottom Navigation**
