@@ -30,6 +30,7 @@ import com.spark.app.feature.auth.AuthScreen
 import com.spark.app.feature.progress.ProgressPlaceholderScreen
 import com.spark.app.feature.projects.ProjectsPlaceholderScreen
 import com.spark.app.feature.study.ExamDetailScreen
+import com.spark.app.feature.study.FocusTimerScreen
 import com.spark.app.feature.study.StudyScreen
 import com.spark.app.feature.study.StudyViewModel
 import com.spark.app.feature.today.TodayScreen
@@ -91,12 +92,14 @@ private fun SignedInShell(
 
     val selectedTab = when {
         currentDestination?.hasRoute<StudyRoute>() == true ||
-            currentDestination?.hasRoute<ExamDetailRoute>() == true -> SparkNavTab.Study
+            currentDestination?.hasRoute<ExamDetailRoute>() == true ||
+            currentDestination?.hasRoute<FocusTimerRoute>() == true -> SparkNavTab.Study
         currentDestination?.hasRoute<ProjectsRoute>() == true -> SparkNavTab.Projects
         currentDestination?.hasRoute<ProgressRoute>() == true -> SparkNavTab.Progress
         else -> SparkNavTab.Today
     }
-    val showBottomBar = currentDestination?.hasRoute<ExamDetailRoute>() != true
+    val showBottomBar = currentDestination?.hasRoute<ExamDetailRoute>() != true &&
+        currentDestination?.hasRoute<FocusTimerRoute>() != true
 
     Column(
         modifier = modifier
@@ -121,7 +124,7 @@ private fun SignedInShell(
                         navController.navigate(ExamDetailRoute(examId = examId))
                     },
                     onOpenFocusTimer = {
-                        // Focus Timer screen wired in T4.5
+                        navController.navigate(FocusTimerRoute)
                     },
                 )
             }
@@ -135,6 +138,11 @@ private fun SignedInShell(
                     examId = route.examId,
                     onNavigateBack = { navController.popBackStack() },
                     viewModel = sharedStudyViewModel,
+                )
+            }
+            composable<FocusTimerRoute> {
+                FocusTimerScreen(
+                    onNavigateBack = { navController.popBackStack() },
                 )
             }
             composable<ProjectsRoute> {

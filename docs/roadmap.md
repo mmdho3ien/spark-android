@@ -85,7 +85,7 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
   - Add collapsible `Awaiting Score` section in `Study -> Exams` for past exams.
   - Build `LogScoreSheet` featuring `SparkMascot` prompt ("What score did you get?") + `DrumWheelPicker` (`1–20`) + `PrimaryPillButton`.
   - **Done when:** Submitting a score awards tiered bonus XP and moves the exam to archived state.
-- [ ] **T4.5 — Full-Screen Study Focus Timer**
+- [x] **T4.5 — Full-Screen Study Focus Timer**
   - Build distraction-free `FocusTimerScreen` with `Pomodoro` (duration via `DrumWheelPicker`) and `Stopwatch` toggle, linked to Book/Homework/Exam.
   - Implement screen-off-safe timestamp tracking and `Deep Focus (+25% XP)` detection (leaving app while screen is interactive forfeits bonus only, keeps minutes).
   - Build 5-second post-session log sheet (`Reading`, `Practice`, `Review`, `Homework` + optional 1-line note).

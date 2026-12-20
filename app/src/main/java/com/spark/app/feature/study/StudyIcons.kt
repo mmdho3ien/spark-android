@@ -301,3 +301,74 @@ fun StudyCloseIcon(
         )
     }
 }
+
+@Composable
+fun FocusPlayIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val path = Path().apply {
+            moveTo(w * 0.28f, h * 0.18f)
+            lineTo(w * 0.80f, h * 0.50f)
+            lineTo(w * 0.28f, h * 0.82f)
+            close()
+        }
+        drawPath(path = path, color = tint)
+    }
+}
+
+@Composable
+fun FocusPauseIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val barWidth = w * 0.20f
+        val barHeight = h * 0.62f
+        val radius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.24f, h * 0.19f),
+            size = Size(barWidth, barHeight),
+            cornerRadius = radius,
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.56f, h * 0.19f),
+            size = Size(barWidth, barHeight),
+            cornerRadius = radius,
+        )
+    }
+}
+
+@Composable
+fun FocusShieldIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 14.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val path = Path().apply {
+            moveTo(w * 0.50f, h * 0.12f)
+            lineTo(w * 0.82f, h * 0.26f)
+            lineTo(w * 0.82f, h * 0.52f)
+            cubicTo(w * 0.82f, h * 0.72f, w * 0.66f, h * 0.84f, w * 0.50f, h * 0.90f)
+            cubicTo(w * 0.34f, h * 0.84f, w * 0.18f, h * 0.72f, w * 0.18f, h * 0.52f)
+            lineTo(w * 0.18f, h * 0.26f)
+            close()
+        }
+        drawPath(path = path, color = tint.copy(alpha = 0.20f))
+        drawPath(path = path, color = tint, style = stroke)
+    }
+}
+
