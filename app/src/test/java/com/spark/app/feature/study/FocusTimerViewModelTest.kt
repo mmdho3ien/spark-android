@@ -97,6 +97,7 @@ class FocusTimerViewModelTest {
         streakEngine = StreakEngine(),
         xpRankEngine = XpRankEngine(),
         feedbackController = feedback,
+        gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
     )
 
     @Test

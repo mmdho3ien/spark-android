@@ -6,6 +6,8 @@ import com.spark.app.core.feedback.FeedbackController
 import com.spark.app.core.time.ClockProvider
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
+import com.spark.app.domain.engine.GamificationAction
+import com.spark.app.domain.engine.GamificationProgressTracker
 import com.spark.app.domain.engine.StreakEngine
 import com.spark.app.domain.engine.XpRankEngine
 import com.spark.app.domain.model.DailyLog
@@ -42,7 +44,7 @@ import javax.inject.Inject
  * MVI ViewModel for the Work & Projects Hub (T5.1 + T5.2).
  * Coordinates Project CRUD, flat S/M/L task management (+15/+40/+90 XP),
  * bidirectional `+ Today` / `In Today` sync via [TodayTaskSyncDelegate],
- * and the strictly idempotent `+150 XP` Project Clear Bonus.
+ * the strictly idempotent `+150 XP` Project Clear Bonus, and cross-feature gamification tracking.
  */
 @HiltViewModel
 class ProjectsViewModel @Inject constructor(
@@ -56,6 +58,7 @@ class ProjectsViewModel @Inject constructor(
     private val xpRankEngine: XpRankEngine,
     private val taskSyncDelegate: TodayTaskSyncDelegate,
     private val feedbackController: FeedbackController,
+    private val gamificationTracker: GamificationProgressTracker,
 ) : ViewModel() {
 
     private data class ProjectsSessionData(
@@ -453,9 +456,13 @@ class ProjectsViewModel @Inject constructor(
             }
 
             var baseXp = 0
-            if (nextCompleted) {
-                val xpKey = TodayTaskSyncDelegate.projectTaskXpKey(projectId, taskId)
-                if (taskSyncDelegate.claimTaskXpIfFirst(xpKey)) {
+            val canonicalTaskKey = if (nextCompleted) {
+                TodayTaskSyncDelegate.projectTaskXpKey(projectId, taskId)
+            } else {
+                null
+            }
+            if (nextCompleted && canonicalTaskKey != null) {
+                if (taskSyncDelegate.claimTaskXpIfFirst(canonicalTaskKey)) {
                     baseXp += xpRankEngine.taskBaseXp(targetTask.size)
                 }
                 if (newlyCleared) {
@@ -468,6 +475,7 @@ class ProjectsViewModel @Inject constructor(
                 updatedTodayTasks = updatedTodayTasks,
                 todayTasksChanged = syncedTodayTask != null,
                 baseXpToAward = baseXp,
+                completedTaskKey = canonicalTaskKey,
                 projectClearedTitle = if (newlyCleared) project.title else null,
                 customBannerTitle = null,
                 customBannerSubtitle = null,
@@ -579,9 +587,11 @@ class ProjectsViewModel @Inject constructor(
         projectClearedTitle: String?,
         customBannerTitle: String?,
         customBannerSubtitle: String?,
+        completedTaskKey: String? = null,
     ) {
         val uid = session.user.uid
         val today = clockProvider.today()
+        val nowMs = clockProvider.nowEpochMs()
         val existingLog = session.dailyLog ?: DailyLog(date = today)
 
         val effectiveStreakState = if (todayTasksChanged) {
@@ -610,20 +620,26 @@ class ProjectsViewModel @Inject constructor(
             maxStreakTier(existingLog.streakState, evaluated)
         }
 
-        var workingProfile = session.profile ?: UserProfile(
+        val initialProfile = session.profile ?: UserProfile(
             uid = uid,
             displayName = session.user.displayName,
             photoUrl = session.user.photoUrl,
         )
+        var workingProfile = initialProfile
         var profileChanged = false
         var bannerTitle = customBannerTitle
         var bannerSubtitle = customBannerSubtitle
         var isClearBanner = false
+        var primaryXpAdded = 0L
 
-        if (todayTasksChanged &&
+        val newlyQualifiedSpark = todayTasksChanged &&
             existingLog.streakState == StreakState.NONE &&
             (effectiveStreakState == StreakState.SPARK || effectiveStreakState == StreakState.BLAZE)
-        ) {
+        val newlyQualifiedBlaze = todayTasksChanged &&
+            existingLog.streakState != StreakState.BLAZE &&
+            effectiveStreakState == StreakState.BLAZE
+
+        if (newlyQualifiedSpark) {
             val qualified = streakEngine.recordQualifiedDay(workingProfile, effectiveStreakState)
             workingProfile = qualified.updatedProfile
             profileChanged = true
@@ -634,10 +650,11 @@ class ProjectsViewModel @Inject constructor(
                 baseXp = baseXpToAward,
                 profile = workingProfile,
                 isBlazeActive = effectiveStreakState == StreakState.BLAZE,
-                nowEpochMs = clockProvider.nowEpochMs(),
+                nowEpochMs = nowMs,
             )
             val xpAward = xpRankEngine.applyXp(workingProfile, xpCalc.totalXp.toLong())
             workingProfile = xpAward.updatedProfile
+            primaryXpAdded = xpAward.xpAdded
             profileChanged = true
 
             when {
@@ -660,6 +677,25 @@ class ProjectsViewModel @Inject constructor(
 
         if (profileChanged) {
             userProfileRepository.upsertProfile(uid, workingProfile)
+        }
+
+        if (completedTaskKey != null || projectClearedTitle != null || newlyQualifiedSpark || newlyQualifiedBlaze || primaryXpAdded > 0L) {
+            gamificationTracker.recordProgress(
+                GamificationAction(
+                    uid = uid,
+                    today = today,
+                    nowEpochMs = nowMs,
+                    profileBeforeAction = initialProfile,
+                    profileAfterPrimaryAction = workingProfile,
+                    isBlazeActive = effectiveStreakState == StreakState.BLAZE,
+                    primaryXpAdded = primaryXpAdded,
+                    completedTaskKey = completedTaskKey,
+                    isTodayTaskCompletion = false,
+                    projectClearedTitle = projectClearedTitle,
+                    sparkQualifiedToday = newlyQualifiedSpark,
+                    blazeQualifiedToday = newlyQualifiedBlaze,
+                ),
+            )
         }
 
         if (bannerTitle != null && bannerSubtitle != null) {

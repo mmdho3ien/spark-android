@@ -7,6 +7,7 @@ import com.spark.app.core.time.ClockProvider
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
 import com.spark.app.data.local.SparkPreferences
+import com.spark.app.domain.engine.NoOpGamificationProgressTracker
 import com.spark.app.domain.engine.RoutineEngine
 import com.spark.app.domain.engine.StreakEngine
 import com.spark.app.domain.engine.XpRankEngine
@@ -109,6 +110,7 @@ class TodayViewModelTest {
         xpRankEngine = XpRankEngine(),
         taskSyncDelegate = TodayTaskSyncDelegate(studyRepo, projectRepo, taskRepo),
         feedbackController = NoOpFeedbackController,
+        gamificationTracker = NoOpGamificationProgressTracker,
     )
 
     @Test

@@ -46,6 +46,8 @@ class AppSessionViewModelTest {
             authManager = authManager,
             userProfileRepository = repo,
             userSessionInitializer = UserSessionInitializer(repo, rollover),
+            celebrationDispatcher = com.spark.app.core.celebration.NoOpCelebrationDispatcher,
+            gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
         )
 
         val collectJob = launch { viewModel.sessionState.collect {} }
@@ -70,6 +72,8 @@ class AppSessionViewModelTest {
             authManager = authManager,
             userProfileRepository = repo,
             userSessionInitializer = UserSessionInitializer(repo, rollover),
+            celebrationDispatcher = com.spark.app.core.celebration.NoOpCelebrationDispatcher,
+            gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
         )
 
         val collectJob = launch { viewModel.sessionState.collect {} }

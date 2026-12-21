@@ -7,6 +7,8 @@ import com.spark.app.core.feedback.FeedbackController
 import com.spark.app.core.time.ClockProvider
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
+import com.spark.app.domain.engine.GamificationAction
+import com.spark.app.domain.engine.GamificationProgressTracker
 import com.spark.app.domain.engine.StreakEngine
 import com.spark.app.domain.engine.XpRankEngine
 import com.spark.app.domain.model.Book
@@ -48,7 +50,7 @@ import javax.inject.Inject
  * Uses timestamp-based elapsed math via [ClockProvider.nowEpochMs] so locking the phone screen
  * never drifts or pauses the timer. Tracks Deep Focus (+25% XP) via `ON_STOP` paired with
  * `PowerManager.isInteractive`, and syncs completed sessions to [StudyRepository],
- * [DailyLogRepository], [StreakEngine], and [XpRankEngine] on [UserProfileRepository].
+ * [DailyLogRepository], [StreakEngine], [XpRankEngine], and [GamificationProgressTracker].
  */
 @HiltViewModel
 class FocusTimerViewModel @Inject constructor(
@@ -61,6 +63,7 @@ class FocusTimerViewModel @Inject constructor(
     private val streakEngine: StreakEngine,
     private val xpRankEngine: XpRankEngine,
     private val feedbackController: FeedbackController,
+    private val gamificationTracker: GamificationProgressTracker,
 ) : ViewModel() {
 
     private data class FocusSessionData(
@@ -441,16 +444,20 @@ class FocusTimerViewModel @Inject constructor(
                 blazeBonusAwarded = existingLog.blazeBonusAwarded || effectiveState == StreakState.BLAZE,
             )
 
-            var workingProfile = session.profile ?: UserProfile(
+            val initialProfile = session.profile ?: UserProfile(
                 uid = uid,
                 displayName = session.user.displayName,
                 photoUrl = session.user.photoUrl,
             )
+            var workingProfile = initialProfile
+
+            val newlyQualifiedSpark = previousState == StreakState.NONE &&
+                (effectiveState == StreakState.SPARK || effectiveState == StreakState.BLAZE)
+            val newlyQualifiedBlaze = previousState != StreakState.BLAZE &&
+                effectiveState == StreakState.BLAZE
 
             // Credit newly qualified Spark/Blaze day or upgrade Spark -> Blaze without double-incrementing streak.
-            if (previousState == StreakState.NONE &&
-                (effectiveState == StreakState.SPARK || effectiveState == StreakState.BLAZE)
-            ) {
+            if (newlyQualifiedSpark) {
                 val qualified = streakEngine.recordQualifiedDay(workingProfile, effectiveState)
                 workingProfile = qualified.updatedProfile
             } else if (previousState == StreakState.SPARK && effectiveState == StreakState.BLAZE) {
@@ -497,6 +504,21 @@ class FocusTimerViewModel @Inject constructor(
             studyRepository.logStudySession(uid, studySession)
             dailyLogRepository.upsertDailyLog(uid, updatedLog)
             userProfileRepository.upsertProfile(uid, workingProfile)
+
+            gamificationTracker.recordProgress(
+                GamificationAction(
+                    uid = uid,
+                    today = today,
+                    nowEpochMs = nowMs,
+                    profileBeforeAction = initialProfile,
+                    profileAfterPrimaryAction = workingProfile,
+                    isBlazeActive = effectiveState == StreakState.BLAZE,
+                    primaryXpAdded = xpAward.xpAdded,
+                    studyMinutesLoggedDelta = draft.durationMinutes,
+                    sparkQualifiedToday = newlyQualifiedSpark,
+                    blazeQualifiedToday = newlyQualifiedBlaze,
+                ),
+            )
 
             feedbackController.performSuccess()
             stopTicker()

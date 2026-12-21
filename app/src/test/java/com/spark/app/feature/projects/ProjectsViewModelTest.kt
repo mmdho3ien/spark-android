@@ -109,6 +109,7 @@ class ProjectsViewModelTest {
         xpRankEngine = XpRankEngine(),
         taskSyncDelegate = syncDelegate,
         feedbackController = NoOpFeedbackController,
+        gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
     )
 
     private fun createTodayViewModel(): TodayViewModel = TodayViewModel(
@@ -124,6 +125,7 @@ class ProjectsViewModelTest {
         xpRankEngine = XpRankEngine(),
         taskSyncDelegate = syncDelegate,
         feedbackController = NoOpFeedbackController,
+        gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
     )
 
     @Test

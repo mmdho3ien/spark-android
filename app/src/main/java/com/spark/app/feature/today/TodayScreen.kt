@@ -76,13 +76,14 @@ import com.spark.app.domain.model.TodayTask
 fun TodayScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: (() -> Unit)? = null,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     TodayScreenContent(
         uiState = uiState,
-        onOpenSettings = viewModel::openSettingsSheet,
+        onOpenSettings = onOpenSettings ?: viewModel::openSettingsSheet,
         onDismissSettings = viewModel::dismissSettingsSheet,
         onHapticsChange = viewModel::setHapticsEnabled,
         onSoundChange = viewModel::setSoundEnabled,

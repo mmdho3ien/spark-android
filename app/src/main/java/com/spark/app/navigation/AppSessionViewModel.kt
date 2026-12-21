@@ -3,9 +3,12 @@ package com.spark.app.navigation
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.spark.app.core.celebration.CelebrationDispatcher
+import com.spark.app.core.celebration.CelebrationQueueState
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
 import com.spark.app.data.auth.UserSessionInitializer
+import com.spark.app.domain.engine.GamificationProgressTracker
 import com.spark.app.domain.model.UserProfile
 import com.spark.app.domain.repository.UserProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,6 +45,8 @@ class AppSessionViewModel @Inject constructor(
     private val authManager: AuthManager,
     private val userProfileRepository: UserProfileRepository,
     private val userSessionInitializer: UserSessionInitializer,
+    private val celebrationDispatcher: CelebrationDispatcher,
+    private val gamificationTracker: GamificationProgressTracker,
 ) : ViewModel() {
 
     private data class InitStatus(
@@ -53,12 +58,16 @@ class AppSessionViewModel @Inject constructor(
     private val initStatus = MutableStateFlow(InitStatus())
     private var lastInitializedUid: String? = null
 
+    val celebrationState: StateFlow<CelebrationQueueState> = celebrationDispatcher.state
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val sessionState: StateFlow<AppSessionState> = authManager.currentUserFlow
         .onEach { user ->
             if (user == null) {
                 lastInitializedUid = null
                 initStatus.value = InitStatus()
+                celebrationDispatcher.clear()
+                gamificationTracker.clearSessionDeduplication()
             } else if (lastInitializedUid != user.uid) {
                 lastInitializedUid = user.uid
                 initializeSession(user)
@@ -105,8 +114,14 @@ class AppSessionViewModel @Inject constructor(
         }
     }
 
+    fun dismissCelebration() {
+        celebrationDispatcher.dismissCurrent()
+    }
+
     fun signOut() {
         viewModelScope.launch {
+            celebrationDispatcher.clear()
+            gamificationTracker.clearSessionDeduplication()
             authManager.signOut()
         }
     }

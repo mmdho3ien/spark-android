@@ -96,6 +96,7 @@ class StudyViewModelTest {
         streakEngine = StreakEngine(),
         xpRankEngine = XpRankEngine(),
         feedbackController = NoOpFeedbackController,
+        gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
     )
 
     @Test

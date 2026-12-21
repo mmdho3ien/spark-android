@@ -7,6 +7,8 @@ import com.spark.app.core.time.ClockProvider
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
 import com.spark.app.data.local.SparkPreferences
+import com.spark.app.domain.engine.GamificationAction
+import com.spark.app.domain.engine.GamificationProgressTracker
 import com.spark.app.domain.engine.RoutineEngine
 import com.spark.app.domain.engine.StreakEngine
 import com.spark.app.domain.engine.XpRankEngine
@@ -42,7 +44,7 @@ import javax.inject.Inject
 /**
  * MVI ViewModel for the Today Command Center (T3.1, T3.2, T3.3).
  * Coordinates Daily Routines, Unified Today To-Do List, live Spark/Blaze streak evaluation,
- * XP/Rank updates, bidirectional Study/Project task sync, and temporary Settings controls.
+ * XP/Rank updates, bidirectional Study/Project task sync, and cross-feature gamification tracking.
  */
 @HiltViewModel
 class TodayViewModel @Inject constructor(
@@ -58,6 +60,7 @@ class TodayViewModel @Inject constructor(
     private val xpRankEngine: XpRankEngine,
     private val taskSyncDelegate: TodayTaskSyncDelegate,
     private val feedbackController: FeedbackController,
+    private val gamificationTracker: GamificationProgressTracker,
 ) : ViewModel() {
 
     private data class ModalState(
@@ -380,27 +383,55 @@ class TodayViewModel @Inject constructor(
                 feedbackController.performLightClick()
             }
 
+            val updatedRoutines = session.routines.map { existing ->
+                if (existing.id == routine.id) result.updatedRoutine else existing
+            }
+            val allRoutinesDoneToday = result.newlyCompletedToday &&
+                updatedRoutines.isNotEmpty() &&
+                updatedRoutines.all { it.isCompletedToday }
+
+            val baseProfile = session.profile ?: UserProfile(
+                uid = session.user.uid,
+                displayName = session.user.displayName,
+                photoUrl = session.user.photoUrl,
+            )
+            val isBlazeActive = isBlazeActiveForSession(session)
+            val nowMs = clockProvider.nowEpochMs()
+            var workingProfile = baseProfile
+            var milestoneXpAdded = 0L
+
             val milestone = result.milestoneEvent
             if (milestone != null && result.milestoneXpAwarded > 0) {
-                val baseProfile = session.profile ?: UserProfile(
-                    uid = session.user.uid,
-                    displayName = session.user.displayName,
-                    photoUrl = session.user.photoUrl,
-                )
-                val isBlazeActive = isBlazeActiveForSession(session)
                 val xpCalc = xpRankEngine.calculateXp(
                     baseXp = result.milestoneXpAwarded,
                     profile = baseProfile,
                     isBlazeActive = isBlazeActive,
-                    nowEpochMs = clockProvider.nowEpochMs(),
+                    nowEpochMs = nowMs,
                 )
                 val award = xpRankEngine.applyXp(baseProfile, xpCalc.totalXp.toLong())
-                userProfileRepository.upsertProfile(session.user.uid, award.updatedProfile)
+                workingProfile = award.updatedProfile
+                milestoneXpAdded = award.xpAdded
+                userProfileRepository.upsertProfile(session.user.uid, workingProfile)
 
                 showBanner(
                     title = "${milestone.milestoneDays}-Day Routine Milestone!",
                     subtitle = "${milestone.routineTitle} • +${award.xpAdded} XP",
                     isXpAccent = true,
+                )
+            }
+
+            if (allRoutinesDoneToday || milestoneXpAdded > 0L) {
+                gamificationTracker.recordProgress(
+                    GamificationAction(
+                        uid = session.user.uid,
+                        today = today,
+                        nowEpochMs = nowMs,
+                        profileBeforeAction = baseProfile,
+                        profileAfterPrimaryAction = workingProfile,
+                        isBlazeActive = isBlazeActive,
+                        primaryXpAdded = milestoneXpAdded,
+                        allRoutinesCompletedToday = allRoutinesDoneToday,
+                    ),
                 )
             }
         }
@@ -480,8 +511,17 @@ class TodayViewModel @Inject constructor(
             )
 
             var baseXp = 0
-            if (nextCompleted) {
-                val canonicalKey = taskSyncDelegate.canonicalXpKeyForTodayTask(task)
+            val canonicalKey = if (nextCompleted) {
+                taskSyncDelegate.canonicalXpKeyForTodayTask(task)
+            } else {
+                null
+            }
+            val completedExamStageKey = if (nextCompleted && task.sourceType == TaskSourceType.EXAM_STAGE) {
+                canonicalKey
+            } else {
+                null
+            }
+            if (nextCompleted && canonicalKey != null) {
                 if (taskSyncDelegate.claimTaskXpIfFirst(canonicalKey)) {
                     baseXp += when (task.sourceType) {
                         TaskSourceType.EXAM_STAGE -> task.examStage?.let { xpRankEngine.examStageBaseXp(it) }
@@ -508,6 +548,8 @@ class TodayViewModel @Inject constructor(
                 updatedTasks = updatedTasks,
                 xpBaseToAward = baseXp,
                 awardedTaskId = if (nextCompleted) task.id else null,
+                completedTaskKey = canonicalKey,
+                completedExamStageKey = completedExamStageKey,
                 projectClearedTitle = syncResult.projectClearedTitle,
             )
         }
@@ -540,10 +582,13 @@ class TodayViewModel @Inject constructor(
         updatedTasks: List<TodayTask>,
         xpBaseToAward: Int,
         awardedTaskId: String?,
+        completedTaskKey: String? = null,
+        completedExamStageKey: String? = null,
         projectClearedTitle: String? = null,
     ) {
         val uid = session.user.uid
         val today = clockProvider.today()
+        val nowMs = clockProvider.nowEpochMs()
         val existingLog = session.dailyLog ?: DailyLog(date = today)
         val tasksTotal = updatedTasks.size
         val tasksCompleted = updatedTasks.count { it.isCompleted }
@@ -565,19 +610,24 @@ class TodayViewModel @Inject constructor(
         )
         dailyLogRepository.upsertDailyLog(uid, updatedLog)
 
-        var workingProfile = session.profile ?: UserProfile(
+        val initialProfile = session.profile ?: UserProfile(
             uid = uid,
             displayName = session.user.displayName,
             photoUrl = session.user.photoUrl,
         )
+        var workingProfile = initialProfile
         var profileChanged = false
         var bannerTitle: String? = null
         var bannerSubtitle: String? = null
+        var primaryXpAdded = 0L
+
+        val newlyQualifiedSpark = previousState == StreakState.NONE &&
+            (effectiveState == StreakState.SPARK || effectiveState == StreakState.BLAZE)
+        val newlyQualifiedBlaze = previousState != StreakState.BLAZE &&
+            effectiveState == StreakState.BLAZE
 
         // Credit newly qualified Spark/Blaze day or upgrade Spark -> Blaze without double-incrementing streak.
-        if (previousState == StreakState.NONE &&
-            (effectiveState == StreakState.SPARK || effectiveState == StreakState.BLAZE)
-        ) {
+        if (newlyQualifiedSpark) {
             val qualified = streakEngine.recordQualifiedDay(workingProfile, effectiveState)
             workingProfile = qualified.updatedProfile
             profileChanged = true
@@ -606,10 +656,11 @@ class TodayViewModel @Inject constructor(
                 baseXp = xpBaseToAward,
                 profile = workingProfile,
                 isBlazeActive = effectiveState == StreakState.BLAZE,
-                nowEpochMs = clockProvider.nowEpochMs(),
+                nowEpochMs = nowMs,
             )
             val xpAward = xpRankEngine.applyXp(workingProfile, xpCalc.totalXp.toLong())
             workingProfile = xpAward.updatedProfile
+            primaryXpAdded = xpAward.xpAdded
             profileChanged = true
 
             when {
@@ -626,6 +677,28 @@ class TodayViewModel @Inject constructor(
 
         if (profileChanged) {
             userProfileRepository.upsertProfile(uid, workingProfile)
+        }
+
+        if (completedTaskKey != null || completedExamStageKey != null || projectClearedTitle != null ||
+            newlyQualifiedSpark || newlyQualifiedBlaze || primaryXpAdded > 0L
+        ) {
+            gamificationTracker.recordProgress(
+                GamificationAction(
+                    uid = uid,
+                    today = today,
+                    nowEpochMs = nowMs,
+                    profileBeforeAction = initialProfile,
+                    profileAfterPrimaryAction = workingProfile,
+                    isBlazeActive = effectiveState == StreakState.BLAZE,
+                    primaryXpAdded = primaryXpAdded,
+                    completedTaskKey = completedTaskKey,
+                    isTodayTaskCompletion = completedTaskKey != null,
+                    completedExamStageKey = completedExamStageKey,
+                    projectClearedTitle = projectClearedTitle,
+                    sparkQualifiedToday = newlyQualifiedSpark,
+                    blazeQualifiedToday = newlyQualifiedBlaze,
+                ),
+            )
         }
 
         if (bannerTitle != null && bannerSubtitle != null) {

@@ -7,6 +7,8 @@ import com.spark.app.core.feedback.FeedbackController
 import com.spark.app.core.time.ClockProvider
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
+import com.spark.app.domain.engine.GamificationAction
+import com.spark.app.domain.engine.GamificationProgressTracker
 import com.spark.app.domain.engine.StreakEngine
 import com.spark.app.domain.engine.XpRankEngine
 import com.spark.app.domain.model.Book
@@ -45,7 +47,7 @@ import javax.inject.Inject
 /**
  * MVI ViewModel for the Study Hub (`Exams`, `Homework`, `Books`) and Exam Detail screen (T4.1–T4.4).
  * Coordinates fast book chapter generation, homework tracking with bidirectional `+ Today` sync,
- * 3-stage exam mastery & Readiness Pulse, and `1–20` Awaiting Score logging with tiered XP payouts.
+ * 3-stage exam mastery & Readiness Pulse, `1–20` Awaiting Score logging, and gamification tracking.
  */
 @HiltViewModel
 class StudyViewModel @Inject constructor(
@@ -58,6 +60,7 @@ class StudyViewModel @Inject constructor(
     private val streakEngine: StreakEngine,
     private val xpRankEngine: XpRankEngine,
     private val feedbackController: FeedbackController,
+    private val gamificationTracker: GamificationProgressTracker,
 ) : ViewModel() {
 
     private data class StudySessionData(
@@ -518,7 +521,8 @@ class StudyViewModel @Inject constructor(
                 feedbackController.performLightClick()
             }
 
-            val baseXp = if (nextCompleted && xpAwardedKeys.add("hw:${homework.id}")) {
+            val hwKey = if (nextCompleted) "hw:${homework.id}" else null
+            val baseXp = if (nextCompleted && hwKey != null && xpAwardedKeys.add(hwKey)) {
                 xpRankEngine.taskBaseXp(TaskSize.S)
             } else {
                 0
@@ -529,6 +533,7 @@ class StudyViewModel @Inject constructor(
                 updatedTodayTasks = updatedTodayTasks,
                 todayTasksChanged = linkedTask != null && linkedTask.isCompleted != nextCompleted,
                 baseXpToAward = baseXp,
+                completedTaskKey = hwKey,
                 customBannerTitle = null,
                 customBannerSubtitle = null,
             )
@@ -752,6 +757,7 @@ class StudyViewModel @Inject constructor(
                 updatedTodayTasks = updatedTodayTasks,
                 todayTasksChanged = linkedTask != null && linkedTask.isCompleted != nextCompleted,
                 baseXpToAward = baseXp,
+                completedExamStageKey = if (nextCompleted) xpKey else null,
                 customBannerTitle = null,
                 customBannerSubtitle = null,
             )
@@ -907,6 +913,7 @@ class StudyViewModel @Inject constructor(
                 updatedTodayTasks = session.todayTasks,
                 todayTasksChanged = false,
                 baseXpToAward = baseXp,
+                loggedHighGradeExamId = if (score >= HIGH_GRADE_THRESHOLD) exam.id else null,
                 customBannerTitle = "Score Logged: $score/20",
                 customBannerSubtitle = draft.examTitle,
             )
@@ -922,9 +929,13 @@ class StudyViewModel @Inject constructor(
         baseXpToAward: Int,
         customBannerTitle: String?,
         customBannerSubtitle: String?,
+        completedTaskKey: String? = null,
+        completedExamStageKey: String? = null,
+        loggedHighGradeExamId: String? = null,
     ) {
         val uid = session.user.uid
         val today = clockProvider.today()
+        val nowMs = clockProvider.nowEpochMs()
         val existingLog = session.dailyLog ?: DailyLog(date = today)
 
         val effectiveStreakState = if (todayTasksChanged) {
@@ -953,19 +964,25 @@ class StudyViewModel @Inject constructor(
             maxStreakTier(existingLog.streakState, evaluated)
         }
 
-        var workingProfile = session.profile ?: UserProfile(
+        val initialProfile = session.profile ?: UserProfile(
             uid = uid,
             displayName = session.user.displayName,
             photoUrl = session.user.photoUrl,
         )
+        var workingProfile = initialProfile
         var profileChanged = false
         var bannerTitle = customBannerTitle
         var bannerSubtitle = customBannerSubtitle
+        var primaryXpAdded = 0L
 
-        if (todayTasksChanged &&
+        val newlyQualifiedSpark = todayTasksChanged &&
             existingLog.streakState == StreakState.NONE &&
             (effectiveStreakState == StreakState.SPARK || effectiveStreakState == StreakState.BLAZE)
-        ) {
+        val newlyQualifiedBlaze = todayTasksChanged &&
+            existingLog.streakState != StreakState.BLAZE &&
+            effectiveStreakState == StreakState.BLAZE
+
+        if (newlyQualifiedSpark) {
             val qualified = streakEngine.recordQualifiedDay(workingProfile, effectiveStreakState)
             workingProfile = qualified.updatedProfile
             profileChanged = true
@@ -976,10 +993,11 @@ class StudyViewModel @Inject constructor(
                 baseXp = baseXpToAward,
                 profile = workingProfile,
                 isBlazeActive = effectiveStreakState == StreakState.BLAZE,
-                nowEpochMs = clockProvider.nowEpochMs(),
+                nowEpochMs = nowMs,
             )
             val xpAward = xpRankEngine.applyXp(workingProfile, xpCalc.totalXp.toLong())
             workingProfile = xpAward.updatedProfile
+            primaryXpAdded = xpAward.xpAdded
             profileChanged = true
 
             if (xpAward.rankUpEvent != null) {
@@ -992,6 +1010,28 @@ class StudyViewModel @Inject constructor(
 
         if (profileChanged) {
             userProfileRepository.upsertProfile(uid, workingProfile)
+        }
+
+        if (completedTaskKey != null || completedExamStageKey != null || loggedHighGradeExamId != null ||
+            newlyQualifiedSpark || newlyQualifiedBlaze || primaryXpAdded > 0L
+        ) {
+            gamificationTracker.recordProgress(
+                GamificationAction(
+                    uid = uid,
+                    today = today,
+                    nowEpochMs = nowMs,
+                    profileBeforeAction = initialProfile,
+                    profileAfterPrimaryAction = workingProfile,
+                    isBlazeActive = effectiveStreakState == StreakState.BLAZE,
+                    primaryXpAdded = primaryXpAdded,
+                    completedTaskKey = completedTaskKey,
+                    isTodayTaskCompletion = false,
+                    completedExamStageKey = completedExamStageKey,
+                    loggedHighGradeExamId = loggedHighGradeExamId,
+                    sparkQualifiedToday = newlyQualifiedSpark,
+                    blazeQualifiedToday = newlyQualifiedBlaze,
+                ),
+            )
         }
 
         if (bannerTitle != null && bannerSubtitle != null) {
@@ -1029,6 +1069,7 @@ class StudyViewModel @Inject constructor(
         const val MIN_EXAM_SCORE = 1
         const val MAX_EXAM_SCORE = 20
         const val DEFAULT_SCORE_SELECTION = 16
+        const val HIGH_GRADE_THRESHOLD = 18
 
         fun examStageSourceId(examId: String, chapterIndex: Int): String = "$examId:$chapterIndex"
     }

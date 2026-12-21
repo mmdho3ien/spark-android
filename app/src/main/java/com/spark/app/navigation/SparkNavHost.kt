@@ -21,16 +21,18 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.spark.app.core.designsystem.SparkTheme
+import com.spark.app.core.designsystem.components.CelebrationOverlay
 import com.spark.app.core.designsystem.components.FlameMood
 import com.spark.app.core.designsystem.components.MinimalBottomBar
 import com.spark.app.core.designsystem.components.SparkMascot
 import com.spark.app.core.designsystem.components.SparkNavTab
 import com.spark.app.core.designsystem.components.SparkSheetOverlayHost
 import com.spark.app.feature.auth.AuthScreen
-import com.spark.app.feature.progress.ProgressPlaceholderScreen
+import com.spark.app.feature.progress.ProgressScreen
 import com.spark.app.feature.projects.ProjectDetailScreen
 import com.spark.app.feature.projects.ProjectsScreen
 import com.spark.app.feature.projects.ProjectsViewModel
+import com.spark.app.feature.settings.SettingsScreen
 import com.spark.app.feature.study.ExamDetailScreen
 import com.spark.app.feature.study.FocusTimerScreen
 import com.spark.app.feature.study.StudyScreen
@@ -43,43 +45,53 @@ fun SparkNavHost(
     sessionViewModel: AppSessionViewModel = hiltViewModel(),
 ) {
     val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
+    val celebrationState by sessionViewModel.celebrationState.collectAsStateWithLifecycle()
 
-    SparkSheetOverlayHost(modifier = modifier) {
-        when (sessionState) {
-            AppSessionState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(SparkTheme.colors.bgCanvas),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SparkMascot(
-                        mood = FlameMood.MORNING_CALM,
-                        size = 96.dp,
+    Box(modifier = modifier.fillMaxSize()) {
+        SparkSheetOverlayHost(modifier = Modifier.fillMaxSize()) {
+            when (sessionState) {
+                AppSessionState.Loading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(SparkTheme.colors.bgCanvas),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SparkMascot(
+                            mood = FlameMood.MORNING_CALM,
+                            size = 96.dp,
+                        )
+                    }
+                }
+
+                AppSessionState.SignedOut -> {
+                    val authNavController = rememberNavController()
+                    NavHost(
+                        navController = authNavController,
+                        startDestination = AuthRoute,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        composable<AuthRoute> {
+                            AuthScreen()
+                        }
+                    }
+                }
+
+                is AppSessionState.SignedIn -> {
+                    SignedInShell(
+                        onSignOut = sessionViewModel::signOut,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
-
-            AppSessionState.SignedOut -> {
-                val authNavController = rememberNavController()
-                NavHost(
-                    navController = authNavController,
-                    startDestination = AuthRoute,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    composable<AuthRoute> {
-                        AuthScreen()
-                    }
-                }
-            }
-
-            is AppSessionState.SignedIn -> {
-                SignedInShell(
-                    onSignOut = sessionViewModel::signOut,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
         }
+
+        // Root in-window CelebrationOverlay (renders above screens & sheets, zero Dialog)
+        CelebrationOverlay(
+            event = celebrationState.activeEvent,
+            remainingCount = celebrationState.remainingAfterActive,
+            onDismiss = sessionViewModel::dismissCelebration,
+        )
     }
 }
 
@@ -103,7 +115,14 @@ private fun SignedInShell(
     }
     val showBottomBar = currentDestination?.hasRoute<ExamDetailRoute>() != true &&
         currentDestination?.hasRoute<FocusTimerRoute>() != true &&
-        currentDestination?.hasRoute<ProjectDetailRoute>() != true
+        currentDestination?.hasRoute<ProjectDetailRoute>() != true &&
+        currentDestination?.hasRoute<SettingsRoute>() != true
+
+    val navigateToSettings = {
+        navController.navigate(SettingsRoute) {
+            launchSingleTop = true
+        }
+    }
 
     Column(
         modifier = modifier
@@ -119,6 +138,7 @@ private fun SignedInShell(
         ) {
             composable<TodayRoute> {
                 TodayScreen(
+                    onOpenSettings = navigateToSettings,
                     onSignOut = onSignOut,
                 )
             }
@@ -169,7 +189,15 @@ private fun SignedInShell(
                 )
             }
             composable<ProgressRoute> {
-                ProgressPlaceholderScreen()
+                ProgressScreen(
+                    onOpenSettings = navigateToSettings,
+                )
+            }
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onSignOut = onSignOut,
+                )
             }
         }
 

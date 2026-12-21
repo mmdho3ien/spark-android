@@ -30,3 +30,6 @@ data class ProjectDetailRoute(val projectId: String) : SparkRoute
 
 @Serializable
 data object ProgressRoute : SparkRoute
+
+@Serializable
+data object SettingsRoute : SparkRoute
