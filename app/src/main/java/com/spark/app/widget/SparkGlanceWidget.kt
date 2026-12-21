@@ -40,7 +40,6 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.spark.app.MainActivity
-import com.spark.app.R
 import com.spark.app.data.local.SparkPreferencesDataStore
 import com.spark.app.data.local.WidgetSnapshot
 
@@ -102,7 +101,10 @@ private fun SparkWidgetContent(snapshot: WidgetSnapshot) {
             .background(ImageProvider(SparkWidgetAssets.containerDrawableRes(snapshot.flameMood)))
             .cornerRadius(22.dp)
             .clickable(openTodayAction)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(
+                horizontal = if (isWide) 14.dp else 10.dp,
+                vertical = if (isWide) 12.dp else 8.dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (isWide) {
@@ -123,17 +125,17 @@ private fun CompactWidgetLayout(snapshot: WidgetSnapshot) {
         Image(
             provider = ImageProvider(SparkWidgetAssets.mascotDrawableRes(snapshot.flameMood)),
             contentDescription = "Spark mascot: ${snapshot.flameMood.displayName}",
-            modifier = GlanceModifier.size(62.dp),
+            modifier = GlanceModifier.size(48.dp),
             contentScale = ContentScale.Fit,
         )
 
-        Spacer(modifier = GlanceModifier.height(4.dp))
+        Spacer(modifier = GlanceModifier.height(3.dp))
 
         Text(
             text = SparkWidgetAssets.compactStreakLabel(snapshot),
             style = TextStyle(
                 color = ColorProvider(SparkWidgetAssets.TextPrimary),
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             ),
@@ -165,7 +167,7 @@ private fun WideWidgetLayout(snapshot: WidgetSnapshot) {
         Image(
             provider = ImageProvider(SparkWidgetAssets.mascotDrawableRes(snapshot.flameMood)),
             contentDescription = "Spark mascot: ${snapshot.flameMood.displayName}",
-            modifier = GlanceModifier.size(76.dp),
+            modifier = GlanceModifier.size(72.dp),
             contentScale = ContentScale.Fit,
         )
 
@@ -176,25 +178,6 @@ private fun WideWidgetLayout(snapshot: WidgetSnapshot) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalAlignment = Alignment.Start,
         ) {
-            Box(
-                modifier = GlanceModifier
-                    .background(ImageProvider(R.drawable.bg_widget_streak_pill))
-                    .cornerRadius(999.dp)
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-            ) {
-                Text(
-                    text = SparkWidgetAssets.moodEyebrow(snapshot),
-                    style = TextStyle(
-                        color = ColorProvider(SparkWidgetAssets.eyebrowColor(snapshot)),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    maxLines = 1,
-                )
-            }
-
-            Spacer(modifier = GlanceModifier.height(6.dp))
-
             Text(
                 text = SparkWidgetAssets.wideStreakLabel(snapshot),
                 modifier = GlanceModifier.fillMaxWidth(),
@@ -206,7 +189,7 @@ private fun WideWidgetLayout(snapshot: WidgetSnapshot) {
                 maxLines = 1,
             )
 
-            Spacer(modifier = GlanceModifier.height(2.dp))
+            Spacer(modifier = GlanceModifier.height(4.dp))
 
             Text(
                 text = SparkWidgetAssets.resolvedSubtitle(snapshot),

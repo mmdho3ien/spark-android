@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,6 +60,7 @@ import com.spark.app.core.designsystem.components.SparkSegmentedPillSelector
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.components.ThickProgressBar
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.model.StudySessionTag
 import com.spark.app.domain.model.StudyTimerMode
 
@@ -171,7 +173,7 @@ private fun FocusTimerScreenContent(
             .background(colors.bgCanvas)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = spacing.screenHorizontal, vertical = 12.dp),
+            .padding(horizontal = spacing.screenHorizontal, vertical = 18.dp),
     ) {
         FocusTopBar(
             selectedTarget = uiState.selectedTarget,
@@ -186,7 +188,6 @@ private fun FocusTimerScreenContent(
                 uiState = uiState,
                 onSelectMode = onSelectMode,
                 onPomodoroMinutesChange = onPomodoroMinutesChange,
-                onOpenTargetPicker = onOpenTargetPicker,
                 onStartTimer = onStartTimer,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -256,7 +257,7 @@ private fun FocusTopBar(
 
     val targetColor = SubjectColorPalette.resolve(selectedTarget.colorKey, colors)
     val deepFocusAccent by animateColorAsState(
-        targetValue = if (deepFocusEarned) colors.semanticMastery else colors.textMuted,
+        targetValue = if (deepFocusEarned) colors.semanticMastery else colors.textSecondary,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
         label = "deepFocusAccent",
     )
@@ -272,6 +273,7 @@ private fun FocusTopBar(
                 .size(40.dp)
                 .clip(CircleShape)
                 .background(colors.surfaceElevated)
+                .border(1.dp, colors.borderSubtle, CircleShape)
                 .clickable(role = Role.Button) {
                     feedback.performLightClick(view)
                     onBackClick()
@@ -281,11 +283,12 @@ private fun FocusTopBar(
             StudyBackArrowIcon(tint = colors.textPrimary, size = 18.dp)
         }
 
-        // Selected target pill (tappable in IDLE to change target)
+        // Single Selected Target selector pill (tappable in IDLE to change target)
         val pillShape = RoundedCornerShape(radii.pill)
         Row(
             modifier = Modifier
                 .weight(1f)
+                .height(40.dp)
                 .clip(pillShape)
                 .background(colors.surfaceElevated)
                 .border(width = 1.dp, color = colors.borderSubtle, shape = pillShape)
@@ -296,7 +299,7 @@ private fun FocusTopBar(
                     feedback.performLightClick(view)
                     onTargetClick()
                 }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -319,15 +322,16 @@ private fun FocusTopBar(
             if (isIdle) {
                 StudyChevronIcon(
                     tint = colors.textSecondary,
-                    expanded = true,
+                    expanded = false,
                     size = 13.dp,
                 )
             }
         }
 
-        // Deep Focus (+25% XP) indicator pill
+        // Deep Focus (+25% XP) / Standard status badge
         Row(
             modifier = Modifier
+                .height(40.dp)
                 .clip(pillShape)
                 .background(
                     if (deepFocusEarned) {
@@ -345,19 +349,18 @@ private fun FocusTopBar(
                     },
                     shape = pillShape,
                 )
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             FocusShieldIcon(tint = deepFocusAccent, size = 13.dp)
             BasicText(
-                text = if (deepFocusEarned) "+25%" else "Off",
-                style = typography.bodySmall.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                text = if (deepFocusEarned) "Deep Focus +25%" else "Standard",
+                style = typography.bodySmall.tabular().copy(
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = deepFocusAccent,
-                    fontFeatureSettings = "tnum",
                 ),
                 maxLines = 1,
             )
@@ -370,7 +373,6 @@ private fun FocusIdleSetupBody(
     uiState: FocusTimerUiState,
     onSelectMode: (StudyTimerMode) -> Unit,
     onPomodoroMinutesChange: (Int) -> Unit,
-    onOpenTargetPicker: () -> Unit,
     onStartTimer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -384,8 +386,6 @@ private fun FocusIdleSetupBody(
         )
     }
 
-    val targetColor = SubjectColorPalette.resolve(uiState.selectedTarget.colorKey, colors)
-
     Column(
         modifier = modifier.padding(top = 20.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -396,57 +396,6 @@ private fun FocusIdleSetupBody(
             selected = uiState.mode,
             onSelected = onSelectMode,
         )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Linked Study Target selector card
-        TactileCard(
-            modifier = Modifier.fillMaxWidth(),
-            variant = TactileCardVariant.Compact,
-            onClick = onOpenTargetPicker,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(targetColor),
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    BasicText(
-                        text = uiState.selectedTarget.kind.sectionLabel,
-                        style = typography.sectionOverline.copy(color = colors.textSecondary),
-                        maxLines = 1,
-                    )
-                    BasicText(
-                        text = uiState.selectedTarget.title,
-                        style = typography.titleMedium.copy(color = colors.textPrimary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    BasicText(
-                        text = uiState.selectedTarget.subtitle,
-                        style = typography.bodySmall.copy(color = colors.textSecondary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                BasicText(
-                    text = "Change",
-                    style = typography.bodySmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = colors.accentPrimaryGlow,
-                    ),
-                )
-            }
-        }
 
         // Center duration setup (DrumWheelPicker for Pomodoro, clean hero preview for Stopwatch)
         Box(
@@ -491,7 +440,7 @@ private fun FocusIdleSetupBody(
                     )
                     BasicText(
                         text = "00:00",
-                        style = typography.timerHero.copy(color = colors.textPrimary),
+                        style = typography.timerHero.tabular().copy(color = colors.textPrimary),
                     )
                     BasicText(
                         text = "Count up freely · +25% Deep Focus XP while staying in-app",
@@ -532,13 +481,13 @@ private fun FocusActiveTimerBody(
         uiState.phase == FocusTimerPhase.COMPLETED -> "SESSION COMPLETE"
         uiState.phase == FocusTimerPhase.PAUSED -> "PAUSED"
         uiState.deepFocusEarned -> "DEEP FOCUS ACTIVE · +25% XP"
-        else -> "DEEP FOCUS FORFEITED · MINUTES KEPT"
+        else -> "STANDARD FOCUS · MINUTES KEPT"
     }
     val statusColor = when {
         uiState.phase == FocusTimerPhase.COMPLETED -> colors.semanticMastery
         uiState.phase == FocusTimerPhase.PAUSED -> colors.accentPrimaryGlow
         uiState.deepFocusEarned -> colors.semanticMastery
-        else -> colors.textMuted
+        else -> colors.textSecondary
     }
 
     Column(
@@ -555,15 +504,19 @@ private fun FocusActiveTimerBody(
         ) {
             BasicText(
                 text = statusOverline,
-                style = typography.sectionOverline.copy(color = statusColor),
-                maxLines = 1,
+                style = typography.sectionOverline.copy(
+                    color = statusColor,
+                    textAlign = TextAlign.Center,
+                ),
+                maxLines = 2,
+                modifier = Modifier.padding(horizontal = 12.dp),
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
             BasicText(
                 text = uiState.formattedTimerText,
-                style = typography.timerHero.copy(color = colors.textPrimary),
+                style = typography.timerHero.tabular().copy(color = colors.textPrimary),
                 maxLines = 1,
             )
 
@@ -579,17 +532,15 @@ private fun FocusActiveTimerBody(
                 Spacer(modifier = Modifier.height(10.dp))
                 BasicText(
                     text = "${uiState.loggedWholeMinutes} / ${uiState.pomodoroMinutes} min",
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         color = colors.textSecondary,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
             } else {
                 BasicText(
                     text = "${uiState.loggedWholeMinutes} min logged · 1 XP/min",
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         color = colors.textSecondary,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
             }
@@ -606,21 +557,10 @@ private fun FocusActiveTimerBody(
                     onClick = onRequestFinish,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TactileCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    variant = TactileCardVariant.Compact,
+                SubtleDestructiveTextAction(
+                    label = "Discard Session",
                     onClick = onDiscardSession,
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = "Discard",
-                            style = typography.titleMedium.copy(color = colors.textSecondary),
-                        )
-                    }
-                }
+                )
             } else {
                 val isRunning = uiState.phase == FocusTimerPhase.RUNNING
                 PrimaryPillButton(
@@ -650,15 +590,53 @@ private fun FocusActiveTimerBody(
                     ) {
                         BasicText(
                             text = if (canLog) "Finish & Log (${uiState.loggedWholeMinutes}m)" else "Finish",
-                            style = typography.titleMedium.copy(
+                            style = typography.titleMedium.tabular().copy(
                                 color = if (canLog) colors.textPrimary else colors.textSecondary,
-                                fontFeatureSettings = "tnum",
                             ),
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SubtleDestructiveTextAction(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    val colors = SparkTheme.colors
+    val typography = SparkTheme.typography
+    val radii = SparkTheme.radii
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(radii.pill))
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+            ) {
+                feedback.performLightClick(view)
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text = label,
+            style = typography.bodyMedium.copy(
+                fontWeight = FontWeight.Bold,
+                color = if (enabled) colors.semanticDanger else colors.textMuted,
+                textAlign = TextAlign.Center,
+            ),
+        )
     }
 }
 
@@ -764,34 +742,15 @@ private fun PostSessionLogSheet(
         footer = {
             PrimaryPillButton(
                 text = if (draft.isSaving) "Saving..." else "Save Session",
-                enabled = !draft.isSaving,
+                isLoading = draft.isSaving,
                 onClick = onSave,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(radii.pill))
-                    .clickable(
-                        enabled = !draft.isSaving,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                    ) {
-                        feedback.performLightClick(view)
-                        onDiscard()
-                    }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "Discard session",
-                    style = typography.bodySmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.textMuted,
-                    ),
-                )
-            }
+            SubtleDestructiveTextAction(
+                label = "Discard Session",
+                enabled = !draft.isSaving,
+                onClick = onDiscard,
+            )
         },
     ) {
         // Session summary subtitle
@@ -802,9 +761,8 @@ private fun PostSessionLogSheet(
         ) {
             BasicText(
                 text = "${draft.durationMinutes} min · ${target.title}",
-                style = typography.titleMedium.copy(
+                style = typography.titleMedium.tabular().copy(
                     color = colors.textPrimary,
-                    fontFeatureSettings = "tnum",
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -914,7 +872,7 @@ private fun PostSessionLogSheet(
                     value = if (draft.deepFocusEarned) {
                         "+${draft.xpPreview.deepFocusBonusXp} XP"
                     } else {
-                        "Forfeited"
+                        "Standard"
                     },
                     valueColor = if (draft.deepFocusEarned) colors.semanticMastery else colors.textMuted,
                 )
@@ -951,9 +909,8 @@ private fun PostSessionLogSheet(
                     )
                     BasicText(
                         text = "+${draft.xpPreview.totalXp} XP",
-                        style = typography.ctaLabel.copy(
+                        style = typography.ctaLabel.tabular().copy(
                             color = colors.semanticXp,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
@@ -982,10 +939,9 @@ private fun XpBreakdownRow(
         )
         BasicText(
             text = value,
-            style = typography.bodySmall.copy(
+            style = typography.bodySmall.tabular().copy(
                 fontWeight = FontWeight.Bold,
                 color = valueColor,
-                fontFeatureSettings = "tnum",
             ),
         )
     }
@@ -1011,21 +967,10 @@ private fun ShortSessionDiscardSheet(
                 onClick = onResume,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TactileCard(
-                modifier = Modifier.fillMaxWidth(),
-                variant = TactileCardVariant.Compact,
+            SubtleDestructiveTextAction(
+                label = "Discard Session",
                 onClick = onDiscard,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = "Discard Session",
-                        style = typography.titleMedium.copy(color = colors.semanticDanger),
-                    )
-                }
-            }
+            )
         },
     ) {
         BasicText(

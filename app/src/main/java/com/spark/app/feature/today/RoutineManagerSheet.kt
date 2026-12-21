@@ -17,22 +17,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.components.PrimaryPillButton
 import com.spark.app.core.designsystem.components.SegmentedOption
 import com.spark.app.core.designsystem.components.SparkBottomSheet
+import com.spark.app.core.designsystem.components.SparkConfirmSheet
 import com.spark.app.core.designsystem.components.SparkDarkTextField
 import com.spark.app.core.designsystem.components.SparkSegmentedPillSelector
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.model.Routine
 import com.spark.app.domain.model.RoutineMode
 import com.spark.app.domain.model.RoutineSlot
@@ -60,6 +66,10 @@ fun RoutineManagerSheet(
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
     val radii = SparkTheme.radii
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
+
+    var pendingDeleteRoutine by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val sheetTitle = when {
         editor == null -> "Routines"
@@ -84,17 +94,24 @@ fun RoutineManagerSheet(
                 )
                 val deleteId = editor.editingRoutineId
                 if (deleteId != null) {
+                    val routineName = editor.existingRoutine?.title ?: editor.title.trim().ifEmpty { "this routine" }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(radii.pill))
-                            .clickable(role = Role.Button) { onDelete(deleteId) }
-                            .padding(vertical = 8.dp),
+                            .clickable(role = Role.Button) {
+                                feedback.performLightClick(view)
+                                pendingDeleteRoutine = deleteId to routineName
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         BasicText(
                             text = "Delete Routine",
-                            style = typography.bodyMedium.copy(color = colors.semanticDanger),
+                            style = typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = colors.semanticDanger,
+                            ),
                         )
                     }
                 }
@@ -121,9 +138,24 @@ fun RoutineManagerSheet(
             RoutineManagerListBody(
                 routines = routines,
                 onStartEdit = onStartEdit,
-                onDelete = onDelete,
+                onRequestDelete = { routine ->
+                    pendingDeleteRoutine = routine.id to routine.title
+                },
             )
         }
+    }
+
+    pendingDeleteRoutine?.let { (routineId, routineTitle) ->
+        SparkConfirmSheet(
+            title = "Delete Routine?",
+            message = "\"$routineTitle\" and its daily streak will be removed.",
+            confirmLabel = "Delete Routine",
+            onConfirm = {
+                pendingDeleteRoutine = null
+                onDelete(routineId)
+            },
+            onDismiss = { pendingDeleteRoutine = null },
+        )
     }
 }
 
@@ -131,10 +163,12 @@ fun RoutineManagerSheet(
 private fun RoutineManagerListBody(
     routines: List<Routine>,
     onStartEdit: (Routine) -> Unit,
-    onDelete: (String) -> Unit,
+    onRequestDelete: (Routine) -> Unit,
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
 
     if (routines.isEmpty()) {
         Box(
@@ -182,29 +216,22 @@ private fun RoutineManagerListBody(
                             }
                             BasicText(
                                 text = "$slotLabel · $modeLabel",
-                                style = typography.bodySmall.copy(color = colors.textSecondary),
+                                style = typography.bodySmall.tabular().copy(color = colors.textSecondary),
                             )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(colors.surfaceElevated)
-                                .clickable(role = Role.Button) { onStartEdit(routine) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            EditPencilIcon(tint = colors.textSecondary, size = 15.dp)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
                                 .background(colors.surfaceElevated)
-                                .clickable(role = Role.Button) { onDelete(routine.id) },
+                                .clickable(role = Role.Button) {
+                                    feedback.performLightClick(view)
+                                    onRequestDelete(routine)
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
-                            TrashIcon(tint = colors.semanticDanger, size = 15.dp)
+                            TrashIcon(tint = colors.semanticDanger, size = 16.dp)
                         }
                     }
                 }
@@ -263,7 +290,7 @@ private fun RoutineEditorFormBody(
 
     // Target Count stepper (only when Counter mode is selected)
     if (editor.mode == RoutineMode.COUNTER) {
-        val stepperShape = RoundedCornerShape(16.dp)
+        val stepperShape = RoundedCornerShape(SparkTheme.radii.compactCard)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -287,7 +314,7 @@ private fun RoutineEditorFormBody(
                 val canIncrement = editor.targetCount < TodayViewModel.MAX_COUNTER_TARGET
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .background(colors.trackBg)
                         .clickable(enabled = canDecrement, role = Role.Button) {
@@ -305,14 +332,13 @@ private fun RoutineEditorFormBody(
                 }
                 BasicText(
                     text = "${editor.targetCount}",
-                    style = typography.displayMedium.copy(
+                    style = typography.displayMedium.tabular().copy(
                         color = colors.accentPrimaryGlow,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .background(colors.trackBg)
                         .clickable(enabled = canIncrement, role = Role.Button) {

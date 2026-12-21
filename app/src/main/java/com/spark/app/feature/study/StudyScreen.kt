@@ -3,8 +3,10 @@ package com.spark.app.feature.study
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,27 +24,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,11 +49,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.SparkColors
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.SubjectColorPalette
-import com.spark.app.core.designsystem.components.SegmentedOption
-import com.spark.app.core.designsystem.components.SparkSegmentedPillSelector
+import com.spark.app.core.designsystem.components.CompactPrimaryPillButton
+import com.spark.app.core.designsystem.components.SparkDarkTextField
+import com.spark.app.core.designsystem.components.SparkEmptyState
+import com.spark.app.core.designsystem.components.SparkUnderlineTabs
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.components.ThickProgressBar
+import com.spark.app.core.designsystem.components.UnderlineTabItem
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.model.Homework
 
 /**
@@ -64,7 +65,7 @@ import com.spark.app.domain.model.Homework
  *
  * Composition:
  * 1. Editorial Header (`Study` + top-right Focus Timer trigger wired for T4.5)
- * 2. Custom Compose Foundation segmented pill switcher (`Exams` | `Homework` | `Books`)
+ * 2. Custom Compose Foundation underline tabs (`Exams` | `Homework` | `Books`)
  * 3. Segment content:
  *    - Exams: upcoming exams with Readiness Pulse & progress bar, collapsible Awaiting Score, collapsed Archived
  *    - Homework: sub-5s homework list with checkbox XP & one-tap `+ Today` bidirectional sync
@@ -176,13 +177,31 @@ private fun StudyScreenContent(
     val colors = SparkTheme.colors
     val spacing = SparkTheme.spacing
 
-    val segmentOptions = remember {
-        StudySegment.entries.map { segment ->
-            SegmentedOption(value = segment, label = segment.label)
-        }
+    val tabItems = remember(uiState.upcomingExams.size, uiState.homeworkItems.size, uiState.books.size) {
+        listOf(
+            UnderlineTabItem(
+                value = StudySegment.EXAMS,
+                label = StudySegment.EXAMS.label,
+                badge = uiState.upcomingExams.size.takeIf { it > 0 }?.toString(),
+            ),
+            UnderlineTabItem(
+                value = StudySegment.HOMEWORK,
+                label = StudySegment.HOMEWORK.label,
+                badge = uiState.homeworkItems.count { !it.homework.isCompleted }.takeIf { it > 0 }?.toString(),
+            ),
+            UnderlineTabItem(
+                value = StudySegment.BOOKS,
+                label = StudySegment.BOOKS.label,
+                badge = uiState.books.size.takeIf { it > 0 }?.toString(),
+            ),
+        )
     }
 
     val rawBooks = remember(uiState.books) { uiState.books.map { it.book } }
+    var lastBanner by remember { mutableStateOf(uiState.bannerMessage) }
+    if (uiState.bannerMessage != null) {
+        lastBanner = uiState.bannerMessage
+    }
 
     Box(
         modifier = modifier
@@ -193,7 +212,7 @@ private fun StudyScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(top = 18.dp, bottom = 36.dp),
         ) {
             // 1. Editorial Header + Focus Timer trigger
             item(key = "study_header") {
@@ -204,15 +223,16 @@ private fun StudyScreenContent(
             }
 
             // Optional transient XP / Rank-Up / Pin banner
-            if (uiState.bannerMessage != null) {
-                item(key = "study_banner_${uiState.bannerMessage.id}") {
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
+            item(key = "study_banner") {
+                AnimatedVisibility(
+                    visible = uiState.bannerMessage != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    val banner = uiState.bannerMessage ?: lastBanner
+                    if (banner != null) {
                         StudyBannerCard(
-                            banner = uiState.bannerMessage,
+                            banner = banner,
                             onDismiss = onDismissBanner,
                             modifier = Modifier
                                 .padding(horizontal = spacing.screenHorizontal)
@@ -222,15 +242,15 @@ private fun StudyScreenContent(
                 }
             }
 
-            // 2. Segmented Pill Switcher (Exams | Homework | Books)
+            // 2. Clean Underline Tab Switcher (Exams | Homework | Books)
             item(key = "study_segments") {
-                SparkSegmentedPillSelector(
-                    options = segmentOptions,
+                SparkUnderlineTabs(
+                    tabs = tabItems,
                     selected = uiState.selectedSegment,
                     onSelected = onSelectSegment,
                     modifier = Modifier
                         .padding(horizontal = spacing.screenHorizontal)
-                        .padding(top = 18.dp),
+                        .padding(top = 14.dp),
                 )
             }
 
@@ -251,11 +271,12 @@ private fun StudyScreenContent(
 
                     if (uiState.upcomingExams.isEmpty()) {
                         item(key = "exams_empty") {
-                            StudyEmptyCard(
-                                headline = "No upcoming exams yet.",
+                            SparkEmptyState(
+                                headline = "No upcoming exams",
                                 subtitle = "Track chapters through Read, Practice & Review with live Readiness Pulse.",
                                 ctaLabel = "Create First Exam",
                                 onCtaClick = onOpenAddExam,
+                                ctaLeadingIcon = { StudyPlusIcon(tint = colors.ctaPrimaryText, size = 16.dp) },
                                 modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
                             )
                         }
@@ -278,7 +299,7 @@ private fun StudyScreenContent(
                     if (uiState.awaitingScoreExams.isNotEmpty()) {
                         item(key = "awaiting_score_header") {
                             CollapsibleSectionHeader(
-                                title = "AWAITING SCORE",
+                                title = "Awaiting Score",
                                 count = uiState.awaitingScoreExams.size,
                                 expanded = uiState.awaitingScoreExpanded,
                                 accentColor = colors.accentPrimaryGlow,
@@ -310,7 +331,7 @@ private fun StudyScreenContent(
                     if (uiState.archivedExams.isNotEmpty()) {
                         item(key = "archived_header") {
                             CollapsibleSectionHeader(
-                                title = "ARCHIVED",
+                                title = "Archived",
                                 count = uiState.archivedExams.size,
                                 expanded = uiState.archivedExpanded,
                                 accentColor = colors.textSecondary,
@@ -356,11 +377,12 @@ private fun StudyScreenContent(
 
                     if (uiState.homeworkItems.isEmpty()) {
                         item(key = "homework_empty") {
-                            StudyEmptyCard(
-                                headline = "All caught up on homework.",
-                                subtitle = "Log assignments in under 5 seconds and pin them straight to Today.",
+                            SparkEmptyState(
+                                headline = "All caught up on homework",
+                                subtitle = "Log assignments in seconds and pin them straight to Today.",
                                 ctaLabel = "Add Homework",
                                 onCtaClick = onOpenAddHomework,
+                                ctaLeadingIcon = { StudyPlusIcon(tint = colors.ctaPrimaryText, size = 16.dp) },
                                 modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
                             )
                         }
@@ -397,11 +419,12 @@ private fun StudyScreenContent(
 
                     if (uiState.books.isEmpty()) {
                         item(key = "books_empty") {
-                            StudyEmptyCard(
-                                headline = "No books added yet.",
-                                subtitle = "Pick a subject color and chapter count — Spark generates Chapter 1..N automatically.",
+                            SparkEmptyState(
+                                headline = "No books added yet",
+                                subtitle = "Pick a subject color and chapter count — Spark generates chapters automatically.",
                                 ctaLabel = "Create First Book",
                                 onCtaClick = onOpenAddBook,
+                                ctaLeadingIcon = { StudyPlusIcon(tint = colors.ctaPrimaryText, size = 16.dp) },
                                 modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
                             )
                         }
@@ -509,41 +532,32 @@ private fun StudyEditorialHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            BasicText(
-                text = "Study",
-                style = typography.displayLarge.copy(color = colors.textPrimary),
-                maxLines = 1,
-            )
-            BasicText(
-                text = "ACADEMIC HUB",
-                style = typography.sectionOverline.copy(color = colors.textSecondary),
-                maxLines = 1,
-            )
-        }
+        BasicText(
+            text = "Study",
+            style = typography.displayLarge.copy(color = colors.textPrimary),
+            maxLines = 1,
+        )
 
-        // Top-right Focus Timer trigger pill wired cleanly for T4.5
+        // Balanced secondary Focus Timer pill (38dp height matching CompactPrimaryPillButton)
         val pillShape = RoundedCornerShape(radii.pill)
         Row(
             modifier = Modifier
+                .height(38.dp)
                 .clip(pillShape)
-                .background(colors.surfaceFeatured)
-                .border(width = 1.5.dp, color = colors.accentPrimary, shape = pillShape)
+                .background(colors.surfaceElevated)
+                .border(width = 1.5.dp, color = colors.accentPrimary.copy(alpha = 0.7f), shape = pillShape)
                 .clickable(role = Role.Button) {
                     feedback.performLightClick(view)
                     onOpenFocusTimer()
                 }
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             FocusTimerIcon(tint = colors.accentPrimaryGlow, size = 16.dp)
             BasicText(
                 text = "Focus",
-                style = typography.bodySmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = colors.textPrimary,
-                ),
+                style = typography.compactCtaLabel.copy(color = colors.textPrimary),
             )
         }
     }
@@ -600,9 +614,6 @@ private fun SegmentActionHeader(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
-    val radii = SparkTheme.radii
-    val feedback = SparkTheme.feedback
-    val view = LocalView.current
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -615,89 +626,23 @@ private fun SegmentActionHeader(
         ) {
             BasicText(
                 text = title,
-                style = typography.ctaLabel.copy(color = colors.textPrimary),
+                style = typography.sectionTitle.copy(color = colors.textPrimary),
             )
             if (countLabel != null) {
                 BasicText(
                     text = countLabel,
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         color = colors.textMuted,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
             }
         }
 
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(radii.pill))
-                .background(colors.ctaPrimaryBg)
-                .clickable(role = Role.Button) {
-                    feedback.performLightClick(view)
-                    onAddClick()
-                }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            StudyPlusIcon(tint = colors.ctaPrimaryText, size = 12.dp)
-            BasicText(
-                text = addLabel,
-                style = typography.bodySmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = colors.ctaPrimaryText,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun StudyEmptyCard(
-    headline: String,
-    subtitle: String,
-    ctaLabel: String,
-    onCtaClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = SparkTheme.colors
-    val typography = SparkTheme.typography
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            BasicText(
-                text = headline,
-                style = typography.bodyMedium.copy(color = colors.textPrimary),
-            )
-            BasicText(
-                text = subtitle,
-                style = typography.bodySmall.copy(color = colors.textSecondary),
-            )
-        }
-
-        TactileCard(
-            modifier = Modifier.fillMaxWidth(),
-            variant = TactileCardVariant.Compact,
-            onClick = onCtaClick,
-            borderColor = colors.accentPrimary.copy(alpha = 0.55f),
-            lipColor = colors.accentPrimaryDark,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StudyPlusIcon(tint = colors.accentPrimaryGlow, size = 14.dp)
-                Spacer(modifier = Modifier.width(8.dp))
-                BasicText(
-                    text = ctaLabel,
-                    style = typography.titleMedium.copy(color = colors.textPrimary),
-                )
-            }
-        }
+        CompactPrimaryPillButton(
+            text = addLabel,
+            onClick = onAddClick,
+            leadingIcon = { StudyPlusIcon(tint = colors.ctaPrimaryText, size = 13.dp) },
+        )
     }
 }
 
@@ -736,10 +681,9 @@ private fun UpcomingExamCard(
                 )
                 BasicText(
                     text = "${pulse.countdownLabel} · ${item.examDateLabel}",
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         color = if (pulse.daysLeft <= 1) colors.semanticDanger else colors.textSecondary,
                         fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
             }
@@ -770,17 +714,15 @@ private fun UpcomingExamCard(
                 ) {
                     BasicText(
                         text = "${pulse.completedStages}/${pulse.totalStages} stages · ${item.chapters.size} chapters",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             color = colors.textSecondary,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                     BasicText(
                         text = "${(pulse.progressFraction * 100).toInt()}%",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontWeight = FontWeight.Bold,
                             color = if (isMastered) colors.semanticMastery else colors.textPrimary,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
@@ -804,9 +746,6 @@ private fun AwaitingScoreExamCard(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
-    val radii = SparkTheme.radii
-    val feedback = SparkTheme.feedback
-    val view = LocalView.current
     val subjectColor = SubjectColorPalette.resolve(item.colorKey, colors)
 
     TactileCard(
@@ -834,33 +773,18 @@ private fun AwaitingScoreExamCard(
                 )
                 BasicText(
                     text = "Held ${item.examDateLabel} · ${item.readinessPulse.completedStages}/${item.readinessPulse.totalStages} stages",
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         color = colors.textSecondary,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
             }
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(radii.pill))
-                    .background(colors.ctaPrimaryBg)
-                    .clickable(role = Role.Button) {
-                        feedback.performLightClick(view)
-                        onLogScoreClick()
-                    }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-            ) {
-                BasicText(
-                    text = "Log Score",
-                    style = typography.bodySmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = colors.ctaPrimaryText,
-                    ),
-                )
-            }
+            CompactPrimaryPillButton(
+                text = "Log Score",
+                onClick = onLogScoreClick,
+            )
         }
     }
 }
@@ -927,10 +851,9 @@ private fun ArchivedExamRow(
                 ) {
                     BasicText(
                         text = "$score/20",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontWeight = FontWeight.Bold,
                             color = scoreAccent,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
@@ -957,7 +880,7 @@ private fun CollapsibleSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(radii.badge))
             .clickable(role = Role.Button) {
                 feedback.performLightClick(view)
                 onToggle()
@@ -972,7 +895,7 @@ private fun CollapsibleSectionHeader(
         ) {
             BasicText(
                 text = title,
-                style = typography.sectionOverline.copy(color = accentColor),
+                style = typography.sectionTitle.copy(color = accentColor),
             )
             Box(
                 modifier = Modifier
@@ -982,11 +905,10 @@ private fun CollapsibleSectionHeader(
             ) {
                 BasicText(
                     text = "$count",
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = accentColor,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
             }
@@ -1193,10 +1115,10 @@ private fun HomeworkRowCard(
                 }
             }
 
-            // One-tap "+ Today" pill or "In Today" indicator + delete
+            // One-tap "+ Today" pill or "Today" indicator + de-crowded 40dp delete touch target
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 val pillShape = RoundedCornerShape(radii.pill)
                 val pinned = item.isPinnedToday
@@ -1233,7 +1155,7 @@ private fun HomeworkRowCard(
 
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .clickable(role = Role.Button) {
                             feedback.performLightClick(view)
@@ -1241,7 +1163,7 @@ private fun HomeworkRowCard(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    StudyTrashIcon(tint = colors.textMuted, size = 13.dp)
+                    StudyTrashIcon(tint = colors.textMuted, size = 14.dp)
                 }
             }
         }
@@ -1314,20 +1236,19 @@ private fun BookExpandableCard(
                     val chapterText = if (book.chapters.size == 1) "1 chapter" else "${book.chapters.size} chapters"
                     BasicText(
                         text = chapterText,
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             color = colors.textSecondary,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
                             .clickable(role = Role.Button) {
                                 feedback.performLightClick(view)
@@ -1335,7 +1256,7 @@ private fun BookExpandableCard(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        StudyTrashIcon(tint = colors.textMuted, size = 14.dp)
+                        StudyTrashIcon(tint = colors.textMuted, size = 15.dp)
                     }
 
                     StudyChevronIcon(
@@ -1373,7 +1294,7 @@ private fun BookExpandableCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(radii.badge))
                                     .background(colors.surfaceElevated)
                                     .clickable(role = Role.Button) {
                                         feedback.performLightClick(view)
@@ -1390,10 +1311,9 @@ private fun BookExpandableCard(
                                 ) {
                                     BasicText(
                                         text = "${chapter.index}",
-                                        style = typography.bodySmall.copy(
+                                        style = typography.bodySmall.tabular().copy(
                                             fontWeight = FontWeight.Bold,
                                             color = subjectColor,
-                                            fontFeatureSettings = "tnum",
                                         ),
                                     )
                                     BasicText(
@@ -1429,74 +1349,61 @@ private fun InlineChapterRenameRow(
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
-    val rowShape = RoundedCornerShape(12.dp)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(rowShape)
-            .background(colors.surfaceElevated)
-            .border(1.5.dp, colors.accentPrimary, rowShape)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        BasicText(
-            text = "$chapterIndex",
-            style = typography.bodySmall.copy(
-                fontWeight = FontWeight.Bold,
-                color = accentColor,
-                fontFeatureSettings = "tnum",
-            ),
-        )
-
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = typography.bodyMedium.copy(color = colors.textPrimary),
-            cursorBrush = SolidColor(colors.accentPrimary),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = { if (canSave) onSave() },
-            ),
-            modifier = Modifier.weight(1f),
-        )
-
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(radii.pill))
-                .background(if (canSave) colors.accentPrimary else colors.trackBg)
-                .clickable(enabled = canSave, role = Role.Button) {
-                    feedback.performLightClick(view)
-                    onSave()
-                }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BasicText(
-                text = "Save",
-                style = typography.bodySmall.copy(
-                    fontSize = 12.sp,
+                text = "$chapterIndex",
+                style = typography.bodySmall.tabular().copy(
                     fontWeight = FontWeight.Bold,
-                    color = if (canSave) colors.bgCanvas else colors.textMuted,
+                    color = accentColor,
                 ),
+            )
+
+            SparkDarkTextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = "Chapter $chapterIndex",
+                onDone = { if (canSave) onSave() },
+                modifier = Modifier.weight(1f),
             )
         }
 
-        Box(
-            modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
-                .clickable(role = Role.Button) {
-                    feedback.performLightClick(view)
-                    onCancel()
-                },
-            contentAlignment = Alignment.Center,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            StudyCloseIcon(tint = colors.textSecondary, size = 12.dp)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(radii.pill))
+                    .clickable(role = Role.Button) {
+                        feedback.performLightClick(view)
+                        onCancel()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = "Cancel",
+                    style = typography.bodySmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textSecondary,
+                    ),
+                )
+            }
+
+            CompactPrimaryPillButton(
+                text = "Save",
+                onClick = onSave,
+                enabled = canSave,
+            )
         }
     }
 }

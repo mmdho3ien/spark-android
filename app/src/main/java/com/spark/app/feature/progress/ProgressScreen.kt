@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -46,6 +49,7 @@ import com.spark.app.core.designsystem.components.SoftElevatedCard
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.components.ThickProgressBar
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.model.QuestTier
 import com.spark.app.domain.model.StreakState
 import kotlinx.coroutines.delay
@@ -200,8 +204,7 @@ private fun RankAndXpHeroCard(
     TactileCard(
         modifier = modifier.fillMaxWidth(),
         selected = uiState.isXpBoosterActive,
-        borderColor = if (uiState.isXpBoosterActive) colors.accentPrimary else colors.borderTactile,
-        lipColor = if (uiState.isXpBoosterActive) colors.accentPrimaryDark else colors.borderTactile,
+        borderColor = if (uiState.isXpBoosterActive) colors.accentPrimary else colors.borderSubtle,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -223,7 +226,7 @@ private fun RankAndXpHeroCard(
                 ) {
                     BasicText(
                         text = "Rank ${rankInfo.rank}",
-                        style = typography.sectionOverline.copy(color = colors.semanticXp),
+                        style = typography.sectionOverline.tabular().copy(color = colors.semanticXp),
                     )
                     BasicText(
                         text = rankInfo.title,
@@ -238,7 +241,7 @@ private fun RankAndXpHeroCard(
                         ProgressBoltIcon(tint = colors.semanticXp, size = 14.dp)
                         BasicText(
                             text = "${uiState.totalXp} XP",
-                            style = typography.titleMedium.copy(color = colors.semanticXp),
+                            style = typography.titleMedium.tabular().copy(color = colors.semanticXp),
                         )
                     }
                 }
@@ -252,7 +255,7 @@ private fun RankAndXpHeroCard(
                         .fillMaxWidth()
                         .clip(boosterShape)
                         .background(colors.surfaceFeatured)
-                        .border(1.2.dp, colors.accentPrimaryGlow.copy(alpha = 0.65f), boosterShape)
+                        .border(1.5.dp, colors.accentPrimaryGlow.copy(alpha = 0.65f), boosterShape)
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -272,7 +275,7 @@ private fun RankAndXpHeroCard(
                     }
                     BasicText(
                         text = uiState.boosterRemainingLabel,
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
                         ),
@@ -295,14 +298,14 @@ private fun RankAndXpHeroCard(
                     val rankSpan = (rankInfo.nextRankThresholdXp - rankInfo.currentRankFloorXp).coerceAtLeast(1L)
                     BasicText(
                         text = "$xpIntoRank / $rankSpan XP",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textSecondary,
                         ),
                     )
                     BasicText(
                         text = "${rankInfo.xpToNextRank} XP to Rank ${rankInfo.rank + 1}",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontWeight = FontWeight.Bold,
                             color = colors.textPrimary,
                         ),
@@ -335,8 +338,8 @@ private fun WeeklyQuestsSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(
-                text = "WEEKLY QUESTS",
-                style = typography.sectionOverline.copy(color = colors.textSecondary),
+                text = "Weekly Quests",
+                style = typography.sectionTitle.copy(color = colors.textPrimary),
             )
             val chipShape = RoundedCornerShape(radii.pill)
             val chipTint = if (uiState.rerollUsed) colors.textMuted else colors.accentPrimaryGlow
@@ -391,16 +394,15 @@ private fun WeeklyQuestCard(
     val view = LocalView.current
 
     // Strictly zero-orange Midnight Ink tier accents:
-    // Bronze -> muted cool slate, Silver -> crisp silver/light-grey, Gold -> SubjectYellow (#FFD166)
+    // Bronze -> colors.textSecondary, Silver -> colors.rankSilver, Gold -> colors.subjectYellow
     val tierAccent = questTierAccentColor(quest.tier, colors)
     val fillTint = if (quest.isCompleted) colors.semanticMastery else tierAccent
-    val borderTint = if (quest.isCompleted) colors.semanticMastery.copy(alpha = 0.55f) else colors.borderTactile
+    val borderTint = if (quest.isCompleted) colors.semanticMastery.copy(alpha = 0.55f) else colors.borderSubtle
 
     TactileCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = TactileCardVariant.Compact,
+        variant = TactileCardVariant.Standard,
         borderColor = borderTint,
-        lipColor = if (quest.isCompleted) colors.semanticMastery.copy(alpha = 0.25f) else colors.borderTactile,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -434,7 +436,7 @@ private fun WeeklyQuestCard(
 
                     BasicText(
                         text = "+${quest.rewardXp} XP",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontWeight = FontWeight.Bold,
                             color = colors.semanticXp,
                         ),
@@ -459,14 +461,9 @@ private fun WeeklyQuestCard(
                     val rerollShape = RoundedCornerShape(radii.pill)
                     Row(
                         modifier = Modifier
+                            .heightIn(min = 44.dp)
                             .alpha(if (quest.canReroll) 1f else 0.42f)
                             .clip(rerollShape)
-                            .background(colors.surfaceElevated)
-                            .border(
-                                width = 1.dp,
-                                color = if (quest.canReroll) colors.borderTactile else colors.borderSubtle,
-                                shape = rerollShape,
-                            )
                             .clickable(
                                 enabled = quest.canReroll,
                                 role = Role.Button,
@@ -474,22 +471,35 @@ private fun WeeklyQuestCard(
                                 feedback.performLightClick(view)
                                 onReroll()
                             }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        ProgressRerollIcon(
-                            tint = if (quest.canReroll) colors.accentPrimaryGlow else colors.textMuted,
-                            size = 12.dp,
-                        )
-                        BasicText(
-                            text = "Reroll",
-                            style = typography.bodySmall.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (quest.canReroll) colors.textPrimary else colors.textMuted,
-                            ),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .clip(rerollShape)
+                                .background(colors.surfaceElevated)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (quest.canReroll) colors.borderTactile else colors.borderSubtle,
+                                    shape = rerollShape,
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            ProgressRerollIcon(
+                                tint = if (quest.canReroll) colors.accentPrimaryGlow else colors.textMuted,
+                                size = 12.dp,
+                            )
+                            BasicText(
+                                text = "Reroll",
+                                style = typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (quest.canReroll) colors.textPrimary else colors.textMuted,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -515,7 +525,7 @@ private fun WeeklyQuestCard(
                 )
                 BasicText(
                     text = "${quest.progress}/${quest.target}",
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         fontWeight = FontWeight.Bold,
                         color = if (quest.isCompleted) colors.semanticMastery else colors.textSecondary,
                     ),
@@ -640,19 +650,19 @@ private fun StreakAndFreezesSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(
-                text = "STREAK & FREEZES",
-                style = typography.sectionOverline.copy(color = colors.textSecondary),
+                text = "Streak & Freezes",
+                style = typography.sectionTitle.copy(color = colors.textPrimary),
             )
             BasicText(
                 text = "${uiState.currentStreak}d streak · Best ${uiState.longestStreak}d",
-                style = typography.bodySmall.copy(
+                style = typography.bodySmall.tabular().copy(
                     fontWeight = FontWeight.Bold,
                     color = colors.accentPrimaryGlow,
                 ),
             )
         }
 
-        // Monthly Streak Calendar Card
+        // Monthly Streak Calendar Card (flat/static)
         StreakCalendarCard(
             monthLabel = uiState.displayedMonthLabel,
             canNavigateNext = uiState.canNavigateNextMonth,
@@ -664,7 +674,7 @@ private fun StreakAndFreezesSection(
             onNextMonth = onNextMonth,
         )
 
-        // Side-by-side Main Freeze Wallet & Routine Freeze Wallet
+        // Side-by-side Main Freeze Wallet & Routine Freeze Wallet (flat SoftElevatedCard)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -697,6 +707,7 @@ private fun StreakAndFreezesSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StreakCalendarCard(
     monthLabel: String,
@@ -713,12 +724,12 @@ private fun StreakCalendarCard(
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
-    TactileCard(modifier = Modifier.fillMaxWidth()) {
+    SoftElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Month switcher row
+            // Month switcher row with >= 44dp touch targets
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -726,29 +737,29 @@ private fun StreakCalendarCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(colors.surfaceElevated)
+                        .background(colors.trackBg)
                         .clickable(role = Role.Button) {
                             feedback.performLightClick(view)
                             onPreviousMonth()
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    ProgressChevronIcon(pointingRight = false, tint = colors.textPrimary, size = 14.dp)
+                    ProgressChevronIcon(pointingRight = false, tint = colors.textPrimary, size = 15.dp)
                 }
 
                 BasicText(
                     text = monthLabel,
-                    style = typography.titleMedium.copy(color = colors.textPrimary),
+                    style = typography.titleMedium.tabular().copy(color = colors.textPrimary),
                 )
 
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(44.dp)
                         .alpha(if (canNavigateNext) 1f else 0.35f)
                         .clip(CircleShape)
-                        .background(colors.surfaceElevated)
+                        .background(colors.trackBg)
                         .clickable(
                             enabled = canNavigateNext,
                             role = Role.Button,
@@ -761,7 +772,7 @@ private fun StreakCalendarCard(
                     ProgressChevronIcon(
                         pointingRight = true,
                         tint = if (canNavigateNext) colors.textPrimary else colors.textMuted,
-                        size = 14.dp,
+                        size = 15.dp,
                     )
                 }
             }
@@ -802,11 +813,11 @@ private fun StreakCalendarCard(
                 }
             }
 
-            // Compact zero-orange legend + monthly totals
-            Row(
+            // Wrapping zero-orange legend + monthly totals (prevents crowding on 360dp widths)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CalendarLegendDot(
                     color = colors.accentPrimary,
@@ -837,13 +848,14 @@ private fun StreakCalendarDayCell(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
+    val radii = SparkTheme.radii
 
     if (cell.date == null || cell.dayOfMonth == null) {
         Box(modifier = modifier.aspectRatio(1f))
         return
     }
 
-    val cellShape = RoundedCornerShape(10.dp)
+    val cellShape = RoundedCornerShape(radii.badge)
     val bgColor = when {
         cell.streakState == StreakState.BLAZE -> colors.accentPrimary
         cell.streakState == StreakState.SPARK -> colors.accentPrimary.copy(alpha = 0.55f)
@@ -858,8 +870,8 @@ private fun StreakCalendarDayCell(
         else -> Color.Transparent
     }
     val borderWidth = when {
-        cell.streakState == StreakState.BLAZE -> 1.8.dp
-        cell.streakState == StreakState.FROZEN -> 1.3.dp
+        cell.streakState == StreakState.BLAZE -> 1.5.dp
+        cell.streakState == StreakState.FROZEN -> 1.5.dp
         cell.isToday -> 1.5.dp
         else -> 0.dp
     }
@@ -888,7 +900,7 @@ private fun StreakCalendarDayCell(
     ) {
         BasicText(
             text = "${cell.dayOfMonth}",
-            style = typography.bodySmall.copy(
+            style = typography.bodySmall.tabular().copy(
                 fontSize = 12.sp,
                 fontWeight = if (cell.streakState != StreakState.NONE || cell.isToday) {
                     FontWeight.Bold
@@ -921,7 +933,7 @@ private fun CalendarLegendDot(
                 .background(color)
                 .then(
                     if (hasRing) {
-                        Modifier.border(1.2.dp, colors.textPrimary, CircleShape)
+                        Modifier.border(1.dp, colors.textPrimary, CircleShape)
                     } else {
                         Modifier
                     },
@@ -929,7 +941,7 @@ private fun CalendarLegendDot(
         )
         BasicText(
             text = label,
-            style = typography.bodySmall.copy(
+            style = typography.bodySmall.tabular().copy(
                 fontSize = 11.sp,
                 color = colors.textSecondary,
             ),
@@ -966,7 +978,7 @@ private fun FreezeWalletCard(
                 ProgressFreezeCrystalIcon(tint = accentColor, size = 18.dp)
                 BasicText(
                     text = "$count / $maxCount",
-                    style = typography.titleMedium.copy(
+                    style = typography.titleMedium.tabular().copy(
                         fontFamily = FontDisplay,
                         color = colors.textPrimary,
                     ),
@@ -1002,7 +1014,7 @@ private fun FreezeWalletCard(
 
             BasicText(
                 text = caption,
-                style = typography.bodySmall.copy(
+                style = typography.bodySmall.tabular().copy(
                     fontSize = 11.sp,
                     color = colors.textSecondary,
                 ),
@@ -1031,12 +1043,12 @@ private fun AchievementsGridSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(
-                text = "ACHIEVEMENTS",
-                style = typography.sectionOverline.copy(color = colors.textSecondary),
+                text = "Achievements",
+                style = typography.sectionTitle.copy(color = colors.textPrimary),
             )
             BasicText(
                 text = "${uiState.unlockedAchievementLevels} / ${uiState.maxAchievementLevels} tiers",
-                style = typography.bodySmall.copy(
+                style = typography.bodySmall.tabular().copy(
                     fontWeight = FontWeight.Bold,
                     color = colors.semanticMastery,
                 ),
@@ -1081,21 +1093,10 @@ private fun AchievementTileCard(
     }
     val badgeShape = RoundedCornerShape(radii.pill)
 
-    TactileCard(
+    // Flat static SoftElevatedCard to eliminate card fatigue across the 8-tile grid
+    SoftElevatedCard(
         modifier = modifier,
-        variant = TactileCardVariant.Compact,
-        borderColor = if (achievement.isMaxed) {
-            colors.semanticMastery.copy(alpha = 0.65f)
-        } else if (achievement.currentLevel > 0) {
-            tierAccent.copy(alpha = 0.45f)
-        } else {
-            colors.borderTactile
-        },
-        lipColor = if (achievement.isMaxed) {
-            colors.semanticMastery.copy(alpha = 0.25f)
-        } else {
-            colors.borderTactile
-        },
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -1130,7 +1131,7 @@ private fun AchievementTileCard(
                 ) {
                     BasicText(
                         text = if (achievement.isMaxed) "MAX" else "Lv ${achievement.currentLevel}/${achievement.maxLevel}",
-                        style = typography.sectionOverline.copy(
+                        style = typography.sectionOverline.tabular().copy(
                             fontSize = 10.sp,
                             color = tierAccent,
                         ),
@@ -1161,7 +1162,7 @@ private fun AchievementTileCard(
             ) {
                 BasicText(
                     text = achievement.progressLabel,
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         fontSize = 11.sp,
                         color = colors.textSecondary,
                     ),
@@ -1173,7 +1174,7 @@ private fun AchievementTileCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     BasicText(
                         text = "+${achievement.nextLevelXpReward}",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.semanticXp,
@@ -1190,7 +1191,7 @@ private fun questTierAccentColor(
     colors: SparkColors,
 ): Color = when (tier) {
     // Strictly zero-orange Midnight Ink tier palette
-    QuestTier.BRONZE -> Color(0xFF9B9EB5) // Muted cool slate
-    QuestTier.SILVER -> Color(0xFFDCE0EE) // Crisp silver / light-grey
-    QuestTier.GOLD -> colors.subjectYellow // Pastel-vivid yellow (#FFD166)
+    QuestTier.BRONZE -> colors.textSecondary
+    QuestTier.SILVER -> colors.rankSilver
+    QuestTier.GOLD -> colors.subjectYellow
 }

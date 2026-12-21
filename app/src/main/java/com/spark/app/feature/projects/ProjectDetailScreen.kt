@@ -3,8 +3,10 @@ package com.spark.app.feature.projects
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,7 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,23 +47,23 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.SubjectColorPalette
-import com.spark.app.core.designsystem.components.PrimaryPillButton
-import com.spark.app.core.designsystem.components.SegmentedOption
+import com.spark.app.core.designsystem.components.CompactPrimaryPillButton
 import com.spark.app.core.designsystem.components.SoftElevatedCard
-import com.spark.app.core.designsystem.components.SparkDarkTextField
-import com.spark.app.core.designsystem.components.SparkSegmentedPillSelector
+import com.spark.app.core.designsystem.components.SparkConfirmSheet
+import com.spark.app.core.designsystem.components.SparkEmptyState
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.components.ThickProgressBar
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.engine.XpRankEngine
 import com.spark.app.domain.model.TaskSize
 
 /**
  * T5.2 — Project Detail screen:
  * Displays project header (back, edit, delete, color dot, deadline, progress bar, X/Y count),
- * inline `+150 XP` Project Clear Bonus confirmation banner, fast Quick-Add Task flow with
- * one-tap `S` (+15 XP) / `M` (+40 XP) / `L` (+90 XP) selector, and flat task list with
- * completion toggle, bidirectional `+ Today` / `In Today` pin toggle, and task deletion.
+ * animated `+150 XP` Project Clear Bonus banner, compact `+ Add Task` trigger opening
+ * [QuickAddProjectTaskSheet], and flat task list with completion toggle, bidirectional
+ * `+ Today` / `In Today` pin toggle, and 40dp task deletion targets.
  */
 @Composable
 fun ProjectDetailScreen(
@@ -141,24 +144,11 @@ private fun ProjectDetailContent(
     val spacing = SparkTheme.spacing
     val radii = SparkTheme.radii
 
-    val sizeOptions = remember {
-        listOf(
-            SegmentedOption(
-                value = TaskSize.S,
-                label = "S",
-                badge = "+${XpRankEngine.TASK_S_XP}",
-            ),
-            SegmentedOption(
-                value = TaskSize.M,
-                label = "M",
-                badge = "+${XpRankEngine.TASK_M_XP}",
-            ),
-            SegmentedOption(
-                value = TaskSize.L,
-                label = "L",
-                badge = "+${XpRankEngine.TASK_L_XP}",
-            ),
-        )
+    var showQuickAddSheet by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var lastBanner by remember { mutableStateOf(bannerMessage) }
+    if (bannerMessage != null) {
+        lastBanner = bannerMessage
     }
 
     Box(
@@ -172,7 +162,7 @@ private fun ProjectDetailContent(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = spacing.screenHorizontal, vertical = 16.dp),
+                    .padding(horizontal = spacing.screenHorizontal, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 ProjectDetailTopBar(
@@ -196,26 +186,27 @@ private fun ProjectDetailContent(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(top = 18.dp, bottom = 36.dp),
         ) {
             item(key = "detail_top_bar") {
                 ProjectDetailTopBar(
                     onBack = onNavigateBack,
                     onEdit = onOpenEditProject,
-                    onDelete = onDeleteProject,
+                    onDelete = { showDeleteConfirm = true },
                     modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
                 )
             }
 
-            if (bannerMessage != null) {
-                item(key = "detail_banner_${bannerMessage.id}") {
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
+            item(key = "detail_banner") {
+                AnimatedVisibility(
+                    visible = bannerMessage != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    val banner = bannerMessage ?: lastBanner
+                    if (banner != null) {
                         ProjectBannerCard(
-                            banner = bannerMessage,
+                            banner = banner,
                             onDismiss = onDismissBanner,
                             modifier = Modifier
                                 .padding(horizontal = spacing.screenHorizontal)
@@ -278,16 +269,14 @@ private fun ProjectDetailContent(
                             ) {
                                 BasicText(
                                     text = "${projectCard.completedCount}/${projectCard.totalCount} tasks completed",
-                                    style = typography.bodySmall.copy(
+                                    style = typography.bodySmall.tabular().copy(
                                         color = colors.textSecondary,
-                                        fontFeatureSettings = "tnum",
                                     ),
                                 )
                                 BasicText(
                                     text = "${(projectCard.progressFraction * 100).toInt()}%",
-                                    style = typography.titleMedium.copy(
+                                    style = typography.titleMedium.tabular().copy(
                                         color = if (projectCard.isFullyCompleted) colors.semanticMastery else colors.textPrimary,
-                                        fontFeatureSettings = "tnum",
                                     ),
                                 )
                             }
@@ -313,99 +302,71 @@ private fun ProjectDetailContent(
                                 ProjectCheckIcon(tint = colors.semanticMastery, size = 14.dp)
                                 BasicText(
                                     text = "Project Clear Bonus Claimed (+${XpRankEngine.PROJECT_CLEAR_XP} XP)",
-                                    style = typography.bodySmall.copy(
+                                    style = typography.bodySmall.tabular().copy(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.semanticMastery,
                                     ),
                                 )
                             }
+                        } else if (projectCard.totalCount > 0) {
+                            BasicText(
+                                text = "Clear all tasks for +${XpRankEngine.PROJECT_CLEAR_XP} XP bonus",
+                                style = typography.bodySmall.tabular().copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.semanticXp,
+                                ),
+                            )
                         }
                     }
                 }
             }
 
-            // Quick-Add Task Composer
-            item(key = "quick_add_task_card") {
-                SoftElevatedCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = spacing.screenHorizontal)
-                        .padding(top = 18.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        BasicText(
-                            text = "QUICK-ADD TASK",
-                            style = typography.sectionOverline.copy(color = colors.textSecondary),
-                        )
-
-                        SparkDarkTextField(
-                            value = quickAddDraft.title,
-                            onValueChange = onQuickAddTitleChange,
-                            placeholder = "What's the next deliverable?",
-                            onDone = {
-                                if (quickAddDraft.canSubmit) onQuickAddSubmit()
-                            },
-                        )
-
-                        SparkSegmentedPillSelector(
-                            options = sizeOptions,
-                            selected = quickAddDraft.size,
-                            onSelected = onQuickAddSizeSelected,
-                        )
-
-                        PrimaryPillButton(
-                            text = "Add Task",
-                            onClick = onQuickAddSubmit,
-                            enabled = quickAddDraft.canSubmit,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-
-            // Task List Section Header
+            // Task List Section Header with CompactPrimaryPillButton("+ Add Task")
             item(key = "tasks_section_header") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = spacing.screenHorizontal)
-                        .padding(top = 24.dp, bottom = 10.dp),
+                        .padding(top = 24.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BasicText(
-                        text = "TASKS (${projectCard.totalCount})",
-                        style = typography.sectionOverline.copy(color = colors.textSecondary),
-                    )
-                    if (!projectCard.project.isCleared && projectCard.totalCount > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         BasicText(
-                            text = "Clear all for +${XpRankEngine.PROJECT_CLEAR_XP} XP",
-                            style = typography.bodySmall.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.semanticXp,
-                            ),
+                            text = "Tasks",
+                            style = typography.sectionTitle.copy(color = colors.textPrimary),
                         )
+                        if (projectCard.totalCount > 0) {
+                            BasicText(
+                                text = "${projectCard.totalCount}",
+                                style = typography.bodySmall.tabular().copy(color = colors.textMuted),
+                            )
+                        }
                     }
+
+                    CompactPrimaryPillButton(
+                        text = "Add Task",
+                        onClick = { showQuickAddSheet = true },
+                        leadingIcon = { ProjectPlusIcon(tint = colors.ctaPrimaryText, size = 13.dp) },
+                    )
                 }
             }
 
             if (projectCard.tasks.isEmpty()) {
                 item(key = "tasks_empty_hint") {
-                    SoftElevatedCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = spacing.screenHorizontal),
-                    ) {
-                        BasicText(
-                            text = "Add your first task above and tag its effort (S / M / L) to start tracking progress.",
-                            style = typography.bodyMedium.copy(color = colors.textSecondary),
-                        )
-                    }
+                    SparkEmptyState(
+                        headline = "No tasks yet",
+                        subtitle = "Tag deliverables as S, M, or L and clear them all for +${XpRankEngine.PROJECT_CLEAR_XP} XP.",
+                        ctaLabel = "Add First Task",
+                        onCtaClick = { showQuickAddSheet = true },
+                        ctaLeadingIcon = { ProjectPlusIcon(tint = colors.ctaPrimaryText, size = 16.dp) },
+                        modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
+                    )
                 }
             } else {
                 items(
@@ -425,6 +386,19 @@ private fun ProjectDetailContent(
             }
         }
 
+        if (showQuickAddSheet) {
+            QuickAddProjectTaskSheet(
+                draft = quickAddDraft,
+                onTitleChange = onQuickAddTitleChange,
+                onSizeSelected = onQuickAddSizeSelected,
+                onSubmit = {
+                    onQuickAddSubmit()
+                    showQuickAddSheet = false
+                },
+                onDismiss = { showQuickAddSheet = false },
+            )
+        }
+
         if (editorDraft != null) {
             AddProjectSheet(
                 draft = editorDraft,
@@ -434,8 +408,21 @@ private fun ProjectDetailContent(
                 onHasDeadlineChange = onEditorHasDeadlineChange,
                 onDeadlineDaysChange = onEditorDeadlineDaysChange,
                 onSubmit = onEditorSubmit,
-                onDelete = onDeleteProject,
+                onDelete = { showDeleteConfirm = true },
                 onDismiss = onEditorDismiss,
+            )
+        }
+
+        if (showDeleteConfirm) {
+            SparkConfirmSheet(
+                title = "Delete Project?",
+                message = "\"${projectCard.project.title}\" and all its tasks will be removed.",
+                confirmLabel = "Delete Project",
+                onConfirm = {
+                    showDeleteConfirm = false
+                    onDeleteProject()
+                },
+                onDismiss = { showDeleteConfirm = false },
             )
         }
     }
@@ -557,7 +544,7 @@ private fun ProjectTaskRow(
                         .size(26.dp)
                         .clip(CircleShape)
                         .background(checkBg)
-                        .border(2.dp, checkBorder, CircleShape),
+                        .border(1.5.dp, checkBorder, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isDone) {
@@ -578,7 +565,7 @@ private fun ProjectTaskRow(
 
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .clickable(role = Role.Button) {
                             feedback.performLightClick(view)
@@ -618,11 +605,10 @@ private fun ProjectTaskRow(
                     )
                     BasicText(
                         text = "+${item.xpValue} XP",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.semanticXp,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }

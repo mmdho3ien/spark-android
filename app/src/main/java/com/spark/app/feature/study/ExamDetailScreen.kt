@@ -2,12 +2,16 @@ package com.spark.app.feature.study
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,6 +34,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,16 +44,21 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.SubjectColorPalette
+import com.spark.app.core.designsystem.components.CompactPrimaryPillButton
 import com.spark.app.core.designsystem.components.SoftElevatedCard
+import com.spark.app.core.designsystem.components.SparkConfirmSheet
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.components.ThickProgressBar
+import com.spark.app.core.designsystem.components.rememberTactilePressedState
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.engine.XpRankEngine
 import com.spark.app.domain.model.ExamStage
 import com.spark.app.domain.model.ExamStatus
@@ -125,6 +138,12 @@ private fun ExamDetailContent(
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var lastBanner by remember { mutableStateOf(bannerMessage) }
+    if (bannerMessage != null) {
+        lastBanner = bannerMessage
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -136,7 +155,7 @@ private fun ExamDetailContent(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = spacing.screenHorizontal, vertical = 16.dp),
+                    .padding(horizontal = spacing.screenHorizontal, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 ExamDetailTopBar(
@@ -165,7 +184,7 @@ private fun ExamDetailContent(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(top = 18.dp, bottom = 36.dp),
         ) {
             item(key = "detail_top_bar") {
                 ExamDetailTopBar(
@@ -174,20 +193,21 @@ private fun ExamDetailContent(
                     showLogScore = examCard.isEffectivelyAwaitingScore && !isArchived,
                     onBack = onNavigateBack,
                     onLogScore = onOpenLogScore,
-                    onDelete = onDeleteExam,
+                    onDelete = { showDeleteConfirm = true },
                     modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
                 )
             }
 
-            if (bannerMessage != null) {
-                item(key = "detail_banner_${bannerMessage.id}") {
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
+            item(key = "detail_banner") {
+                AnimatedVisibility(
+                    visible = bannerMessage != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    val banner = bannerMessage ?: lastBanner
+                    if (banner != null) {
                         StudyBannerCard(
-                            banner = bannerMessage,
+                            banner = banner,
                             onDismiss = onDismissBanner,
                             modifier = Modifier
                                 .padding(horizontal = spacing.screenHorizontal)
@@ -226,7 +246,7 @@ private fun ExamDetailContent(
                                 )
                                 BasicText(
                                     text = "${pulse.countdownLabel} · ${examCard.examDateLabel}",
-                                    style = typography.bodySmall.copy(
+                                    style = typography.bodySmall.tabular().copy(
                                         color = if (pulse.daysLeft <= 1 && !isArchived) colors.semanticDanger else colors.textSecondary,
                                         fontWeight = FontWeight.SemiBold,
                                     ),
@@ -247,9 +267,8 @@ private fun ExamDetailContent(
                                 ) {
                                     BasicText(
                                         text = "$score / 20",
-                                        style = typography.titleMedium.copy(
+                                        style = typography.titleMedium.tabular().copy(
                                             color = scoreColor,
-                                            fontFeatureSettings = "tnum",
                                         ),
                                     )
                                 }
@@ -266,16 +285,14 @@ private fun ExamDetailContent(
                             ) {
                                 BasicText(
                                     text = "${pulse.completedStages} of ${pulse.totalStages} stages mastered",
-                                    style = typography.bodySmall.copy(
+                                    style = typography.bodySmall.tabular().copy(
                                         color = colors.textSecondary,
-                                        fontFeatureSettings = "tnum",
                                     ),
                                 )
                                 BasicText(
                                     text = "${(pulse.progressFraction * 100).toInt()}%",
-                                    style = typography.titleMedium.copy(
+                                    style = typography.titleMedium.tabular().copy(
                                         color = if (isMastered) colors.semanticMastery else colors.textPrimary,
-                                        fontFeatureSettings = "tnum",
                                     ),
                                 )
                             }
@@ -290,7 +307,7 @@ private fun ExamDetailContent(
                 }
             }
 
-            // Chapters section overline
+            // Chapters section header
             item(key = "chapters_header") {
                 Row(
                     modifier = Modifier
@@ -301,15 +318,14 @@ private fun ExamDetailContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicText(
-                        text = "CHAPTER MASTERY",
-                        style = typography.sectionOverline.copy(color = colors.textSecondary),
+                        text = "Chapter Mastery",
+                        style = typography.sectionTitle.copy(color = colors.textPrimary),
                     )
                     BasicText(
                         text = "+${XpRankEngine.EXAM_STAGE_XP} XP / stage",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             color = colors.semanticXp,
                             fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
@@ -356,6 +372,19 @@ private fun ExamDetailContent(
                 onDismiss = onDismissLogScore,
             )
         }
+
+        if (showDeleteConfirm) {
+            SparkConfirmSheet(
+                title = "Delete Exam?",
+                message = "\"${examCard.displayTitle}\" and its chapter mastery progress will be removed.",
+                confirmLabel = "Delete Exam",
+                onConfirm = {
+                    showDeleteConfirm = false
+                    onDeleteExam()
+                },
+                onDismiss = { showDeleteConfirm = false },
+            )
+        }
     }
 }
 
@@ -370,8 +399,6 @@ private fun ExamDetailTopBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = SparkTheme.colors
-    val typography = SparkTheme.typography
-    val radii = SparkTheme.radii
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
@@ -383,6 +410,7 @@ private fun ExamDetailTopBar(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
         ) {
             Box(
                 modifier = Modifier
@@ -409,30 +437,16 @@ private fun ExamDetailTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (showLogScore) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(radii.pill))
-                        .background(colors.ctaPrimaryBg)
-                        .clickable(role = Role.Button) {
-                            feedback.performLightClick(view)
-                            onLogScore()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    BasicText(
-                        text = "Log Score",
-                        style = typography.bodySmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = colors.ctaPrimaryText,
-                        ),
-                    )
-                }
+                CompactPrimaryPillButton(
+                    text = "Log Score",
+                    onClick = onLogScore,
+                )
             }
 
             if (onDelete != null) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .background(colors.surfaceElevated)
                         .border(1.dp, colors.borderSubtle, CircleShape)
@@ -442,7 +456,7 @@ private fun ExamDetailTopBar(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    StudyTrashIcon(tint = colors.textMuted, size = 15.dp)
+                    StudyTrashIcon(tint = colors.textMuted, size = 16.dp)
                 }
             }
         }
@@ -464,27 +478,25 @@ private fun ExamChapterMasteryCard(
     val view = LocalView.current
 
     val cardBorder by animateColorAsState(
-        targetValue = if (chapter.isMastered) colors.semanticMastery.copy(alpha = 0.6f) else colors.borderTactile,
+        targetValue = if (chapter.isMastered) colors.semanticMastery.copy(alpha = 0.6f) else colors.borderSubtle,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
         label = "chapterCardBorder",
     )
-    val cardLip by animateColorAsState(
-        targetValue = if (chapter.isMastered) colors.semanticMastery.copy(alpha = 0.3f) else colors.borderTactile,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
-        label = "chapterCardLip",
-    )
+
+    val titleStartsWithChapterPrefix = remember(chapter.chapterTitle, chapter.chapterIndex) {
+        chapter.chapterTitle.trim().startsWith("chapter ${chapter.chapterIndex}", ignoreCase = true)
+    }
 
     TactileCard(
         modifier = modifier.fillMaxWidth(),
         variant = TactileCardVariant.Standard,
         borderColor = cardBorder,
-        lipColor = cardLip,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Top row: chapter badge + title + "+ Today" shortcut
+            // Top row: optional CH N badge + title + "+ Today" shortcut
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -495,24 +507,25 @@ private fun ExamChapterMasteryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(subjectColor.copy(alpha = 0.16f))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                        BasicText(
-                            text = "CH ${chapter.chapterIndex}",
-                            style = typography.bodySmall.copy(
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = subjectColor,
-                                fontFeatureSettings = "tnum",
-                            ),
-                        )
+                    if (!titleStartsWithChapterPrefix) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(radii.badge))
+                                .background(subjectColor.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            BasicText(
+                                text = "CH ${chapter.chapterIndex}",
+                                style = typography.bodySmall.tabular().copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = subjectColor,
+                                ),
+                            )
+                        }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         BasicText(
                             text = chapter.chapterTitle,
                             style = typography.titleMedium.copy(color = colors.textPrimary),
@@ -521,10 +534,9 @@ private fun ExamChapterMasteryCard(
                         )
                         BasicText(
                             text = "${chapter.completedCount}/3 stages",
-                            style = typography.bodySmall.copy(
+                            style = typography.bodySmall.tabular().copy(
                                 fontSize = 12.sp,
                                 color = if (chapter.isMastered) colors.semanticMastery else colors.textSecondary,
-                                fontFeatureSettings = "tnum",
                             ),
                         )
                     }
@@ -532,12 +544,17 @@ private fun ExamChapterMasteryCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
+                val hasPinnedStages = chapter.pinnedStagesToday.isNotEmpty()
                 val pillShape = RoundedCornerShape(radii.pill)
                 Box(
                     modifier = Modifier
                         .clip(pillShape)
-                        .background(colors.surfaceFeatured)
-                        .border(1.dp, colors.accentPrimary, pillShape)
+                        .background(if (hasPinnedStages) colors.surfaceFeatured else colors.surfaceElevated)
+                        .border(
+                            width = 1.dp,
+                            color = if (hasPinnedStages) colors.accentPrimary else colors.borderTactile,
+                            shape = pillShape,
+                        )
                         .clickable(role = Role.Button) {
                             feedback.performLightClick(view)
                             onPinToToday()
@@ -545,7 +562,7 @@ private fun ExamChapterMasteryCard(
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     BasicText(
-                        text = "+ Today",
+                        text = if (hasPinnedStages) "In Today" else "+ Today",
                         style = typography.bodySmall.copy(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -561,66 +578,114 @@ private fun ExamChapterMasteryCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ExamStage.entries.forEach { stage ->
-                    val completed = chapter.isStageCompleted(stage)
-                    val isPinnedToday = stage in chapter.pinnedStagesToday
-
-                    val bg by animateColorAsState(
-                        targetValue = if (completed) colors.semanticMastery.copy(alpha = 0.18f) else colors.surfaceElevated,
-                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
-                        label = "stageBg",
+                    ExamStageMasteryButton(
+                        stage = stage,
+                        completed = chapter.isStageCompleted(stage),
+                        isPinnedToday = stage in chapter.pinnedStagesToday,
+                        onClick = { onToggleStage(stage) },
+                        modifier = Modifier.weight(1f),
                     )
-                    val border by animateColorAsState(
-                        targetValue = when {
-                            completed -> colors.semanticMastery
-                            isPinnedToday -> colors.accentPrimary
-                            else -> colors.borderSubtle
-                        },
-                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
-                        label = "stageBorder",
-                    )
-
-                    val stageShape = RoundedCornerShape(14.dp)
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp)
-                            .clip(stageShape)
-                            .background(bg)
-                            .border(width = 1.5.dp, color = border, shape = stageShape)
-                            .clickable(role = Role.Checkbox) {
-                                feedback.performLightClick(view)
-                                onToggleStage(stage)
-                            }
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (completed) {
-                            StudyCheckIcon(tint = colors.semanticMastery, size = 12.dp)
-                        } else if (isPinnedToday) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.accentPrimary),
-                            )
-                        }
-                        BasicText(
-                            text = stage.displayLabel(),
-                            style = typography.bodySmall.copy(
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = when {
-                                    completed -> colors.semanticMastery
-                                    isPinnedToday -> colors.accentPrimaryGlow
-                                    else -> colors.textSecondary
-                                },
-                            ),
-                            maxLines = 1,
-                        )
-                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExamStageMasteryButton(
+    stage: ExamStage,
+    completed: Boolean,
+    isPinnedToday: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SparkTheme.colors
+    val typography = SparkTheme.typography
+    val radii = SparkTheme.radii
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed = rememberTactilePressedState(interactionSource = interactionSource, enabled = true)
+    val pressOffset by animateDpAsState(
+        targetValue = if (isPressed) 2.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 700f),
+        label = "stagePressOffset",
+    )
+
+    val bg by animateColorAsState(
+        targetValue = when {
+            completed -> colors.semanticMastery.copy(alpha = 0.18f)
+            isPinnedToday -> colors.surfaceFeatured
+            else -> colors.surfaceElevated
+        },
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
+        label = "stageBg",
+    )
+    val border by animateColorAsState(
+        targetValue = when {
+            completed -> colors.semanticMastery
+            isPinnedToday -> colors.accentPrimary
+            else -> colors.borderSubtle
+        },
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
+        label = "stageBorder",
+    )
+
+    val stageShape = RoundedCornerShape(radii.badge)
+
+    Column(
+        modifier = modifier
+            .height(48.dp)
+            .offset { IntOffset(0, pressOffset.roundToPx()) }
+            .clip(stageShape)
+            .background(bg)
+            .border(width = 1.5.dp, color = border, shape = stageShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Checkbox,
+            ) {
+                feedback.performLightClick(view)
+                onClick()
+            }
+            .padding(horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (completed) {
+                StudyCheckIcon(tint = colors.semanticMastery, size = 12.dp)
+            }
+            BasicText(
+                text = stage.displayLabel(),
+                style = typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        completed -> colors.semanticMastery
+                        isPinnedToday -> colors.accentPrimaryGlow
+                        else -> colors.textSecondary
+                    },
+                ),
+                maxLines = 1,
+            )
+        }
+        if (isPinnedToday && !completed) {
+            BasicText(
+                text = "In Today",
+                style = typography.bodySmall.copy(
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.accentPrimaryGlow,
+                ),
+                maxLines = 1,
+            )
         }
     }
 }

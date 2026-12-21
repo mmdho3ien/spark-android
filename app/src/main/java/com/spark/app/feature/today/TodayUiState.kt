@@ -123,10 +123,10 @@ private val TODAY_HEADER_DATE_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEE · MMM d", Locale.US)
 
 /**
- * Formats a local date as a crisp uppercase editorial eyebrow, e.g. `SUN · DEC 20`.
+ * Formats a local date as a crisp Title Case subtitle, e.g. `Sun · Dec 20`.
  */
 fun formatTodayDateLabel(date: LocalDate): String =
-    date.format(TODAY_HEADER_DATE_FORMATTER).uppercase(Locale.US)
+    date.format(TODAY_HEADER_DATE_FORMATTER)
 
 /**
  * Pure helper resolving [FlameMood] from today's settled/live [StreakState] and local hour (`0..23`).

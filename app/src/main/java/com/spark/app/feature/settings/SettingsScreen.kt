@@ -24,6 +24,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +48,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.FontDisplay
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.components.InvertedToggleSwitch
+import com.spark.app.core.designsystem.components.SoftElevatedCard
+import com.spark.app.core.designsystem.components.SparkConfirmSheet
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 
@@ -54,8 +59,8 @@ import com.spark.app.core.designsystem.components.TactileCardVariant
  * Layout:
  * - Clean top bar with circular back button and centered `Settings` title (no uppercase eyebrow)
  * - Centered avatar initial & profile block (name, email, Rank badge)
- * - Feedback toggles (`InvertedToggleSwitch`) for Haptic feedback and Sound effects
- * - Centered Sign Out action
+ * - Feedback toggles (`InvertedToggleSwitch`) inside `SoftElevatedCard`
+ * - Full-width Sign Out action guarded by `SparkConfirmSheet`
  * - Concise app version footer
  */
 @Composable
@@ -93,199 +98,215 @@ private fun SettingsScreenContent(
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
-    Column(
+    var showSignOutConfirm by remember { mutableStateOf(false) }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.bgCanvas)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = spacing.screenHorizontal),
+            .background(colors.bgCanvas),
     ) {
-        // Top bar: Back button left + centered Settings title (no decorative eyebrow)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 14.dp, bottom = 12.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceElevated)
-                    .border(1.5.dp, colors.borderTactile, CircleShape)
-                    .clickable(role = Role.Button) {
-                        feedback.performLightClick(view)
-                        onNavigateBack()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                SettingsBackArrowIcon(tint = colors.textPrimary, size = 18.dp)
-            }
-
-            BasicText(
-                text = "Settings",
-                style = typography.displayMedium.copy(
-                    color = colors.textPrimary,
-                    textAlign = TextAlign.Center,
-                ),
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = spacing.screenHorizontal),
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Centered profile identity block
-            val initial = uiState.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "S"
+            // Top bar: Back button left + centered Settings title (no decorative eyebrow)
             Box(
                 modifier = Modifier
-                    .size(84.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceFeatured)
-                    .border(2.dp, colors.accentPrimary, CircleShape),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(top = 18.dp, bottom = 12.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceElevated)
+                        .border(1.5.dp, colors.borderTactile, CircleShape)
+                        .clickable(role = Role.Button) {
+                            feedback.performLightClick(view)
+                            onNavigateBack()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SettingsBackArrowIcon(tint = colors.textPrimary, size = 18.dp)
+                }
+
                 BasicText(
-                    text = initial,
-                    style = typography.displayLarge.copy(
-                        fontFamily = FontDisplay,
-                        fontSize = 34.sp,
-                        lineHeight = 38.sp,
-                        color = colors.accentPrimaryGlow,
+                    text = "Settings",
+                    style = typography.displayMedium.copy(
+                        color = colors.textPrimary,
+                        textAlign = TextAlign.Center,
                     ),
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(modifier = Modifier.height(24.dp))
 
-            BasicText(
-                text = uiState.displayName,
-                style = typography.displayMedium.copy(
-                    color = colors.textPrimary,
-                    textAlign = TextAlign.Center,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                // Centered profile identity block
+                val initial = uiState.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "S"
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceFeatured)
+                        .border(1.5.dp, colors.accentPrimary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = initial,
+                        style = typography.displayLarge.copy(
+                            fontFamily = FontDisplay,
+                            color = colors.accentPrimaryGlow,
+                        ),
+                    )
+                }
 
-            if (!uiState.email.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(16.dp))
+
                 BasicText(
-                    text = uiState.email,
-                    style = typography.bodySmall.copy(
-                        color = colors.textSecondary,
+                    text = uiState.displayName,
+                    style = typography.displayMedium.copy(
+                        color = colors.textPrimary,
                         textAlign = TextAlign.Center,
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
 
-            val rankInfo = uiState.rankInfo
-            if (rankInfo != null) {
-                Spacer(modifier = Modifier.height(12.dp))
-                val badgeShape = RoundedCornerShape(radii.pill)
-                Box(
-                    modifier = Modifier
-                        .clip(badgeShape)
-                        .background(colors.semanticXp.copy(alpha = 0.14f))
-                        .border(
-                            width = 1.dp,
-                            color = colors.semanticXp.copy(alpha = 0.35f),
-                            shape = badgeShape,
-                        )
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+                if (!uiState.email.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(5.dp))
                     BasicText(
-                        text = "Rank ${rankInfo.rank} · ${rankInfo.title}",
+                        text = uiState.email,
                         style = typography.bodySmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = colors.semanticXp,
-                        ),
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Centered preferences block with InvertedToggleSwitch controls
-            val blockShape = RoundedCornerShape(radii.card)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(blockShape)
-                    .background(colors.surfaceElevated)
-                    .border(width = 1.dp, color = colors.borderSubtle, shape = blockShape)
-                    .padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                SettingsPreferenceRow(
-                    label = "Haptic feedback",
-                    checked = uiState.hapticsEnabled,
-                    onCheckedChange = onHapticsChange,
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.borderSubtle),
-                )
-                SettingsPreferenceRow(
-                    label = "Sound effects",
-                    checked = uiState.soundEnabled,
-                    onCheckedChange = onSoundChange,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            // Centered Sign Out action
-            TactileCard(
-                modifier = Modifier.fillMaxWidth(0.74f),
-                variant = TactileCardVariant.Compact,
-                containerColor = colors.surfaceTactile,
-                borderColor = colors.semanticDanger.copy(alpha = 0.50f),
-                lipColor = colors.semanticDanger.copy(alpha = 0.30f),
-                onClick = onSignOut,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = "Sign Out",
-                        style = typography.titleMedium.copy(
-                            color = colors.semanticDanger,
+                            color = colors.textSecondary,
                             textAlign = TextAlign.Center,
                         ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+
+                val rankInfo = uiState.rankInfo
+                if (rankInfo != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val badgeShape = RoundedCornerShape(radii.pill)
+                    Box(
+                        modifier = Modifier
+                            .clip(badgeShape)
+                            .background(colors.semanticXp.copy(alpha = 0.14f))
+                            .border(
+                                width = 1.dp,
+                                color = colors.semanticXp.copy(alpha = 0.35f),
+                                shape = badgeShape,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = "Rank ${rankInfo.rank} · ${rankInfo.title}",
+                            style = typography.bodySmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = colors.semanticXp,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                // Preferences card reusing SoftElevatedCard
+                SoftElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        SettingsPreferenceRow(
+                            label = "Haptic feedback",
+                            checked = uiState.hapticsEnabled,
+                            onCheckedChange = onHapticsChange,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(colors.borderSubtle),
+                        )
+                        SettingsPreferenceRow(
+                            label = "Sound effects",
+                            checked = uiState.soundEnabled,
+                            onCheckedChange = onSoundChange,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Sign Out action aligned to card width
+                TactileCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    variant = TactileCardVariant.Compact,
+                    containerColor = colors.surfaceTactile,
+                    borderColor = colors.semanticDanger.copy(alpha = 0.50f),
+                    lipColor = colors.semanticDangerLip.copy(alpha = 0.45f),
+                    onClick = { showSignOutConfirm = true },
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = "Sign Out",
+                            style = typography.titleMedium.copy(
+                                color = colors.semanticDanger,
+                                textAlign = TextAlign.Center,
+                            ),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            // Concise centered app version footer
+            BasicText(
+                text = uiState.appVersionLabel,
+                style = typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    color = colors.textMuted,
+                    textAlign = TextAlign.Center,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 18.dp),
+            )
         }
 
-        // Concise centered app version footer
-        BasicText(
-            text = uiState.appVersionLabel,
-            style = typography.bodySmall.copy(
-                fontSize = 12.sp,
-                color = colors.textMuted,
-                textAlign = TextAlign.Center,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 18.dp),
-        )
+        if (showSignOutConfirm) {
+            SparkConfirmSheet(
+                title = "Sign Out?",
+                message = "Your streaks and progress stay safely synced to your Google account.",
+                confirmLabel = "Sign Out",
+                onConfirm = {
+                    showSignOutConfirm = false
+                    onSignOut()
+                },
+                onDismiss = { showSignOutConfirm = false },
+            )
+        }
     }
 }
 

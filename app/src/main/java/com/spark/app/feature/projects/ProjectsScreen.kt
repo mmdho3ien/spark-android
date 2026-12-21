@@ -1,8 +1,10 @@
 package com.spark.app.feature.projects
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,6 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,16 +43,18 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.SubjectColorPalette
-import com.spark.app.core.designsystem.components.PrimaryPillButton
-import com.spark.app.core.designsystem.components.SoftElevatedCard
+import com.spark.app.core.designsystem.components.CompactPrimaryPillButton
+import com.spark.app.core.designsystem.components.SparkConfirmSheet
+import com.spark.app.core.designsystem.components.SparkEmptyState
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.ThickProgressBar
+import com.spark.app.core.designsystem.tabular
 
 /**
  * T5.1 — Work & Projects Hub screen:
  * Active projects in [TactileCard]s with color accents, optional deadline chips, [ThickProgressBar],
  * task counts (`X/Y tasks`), visually separated Completed (100% cleared) section,
- * minimal empty state, and in-window [AddProjectSheet].
+ * open-canvas [SparkEmptyState], and in-window [AddProjectSheet].
  */
 @Composable
 fun ProjectsScreen(
@@ -98,6 +104,12 @@ private fun ProjectsContent(
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
+    var pendingDeleteProject by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var lastBanner by remember { mutableStateOf(uiState.bannerMessage) }
+    if (uiState.bannerMessage != null) {
+        lastBanner = uiState.bannerMessage
+    }
+
     val isEmpty = !uiState.isLoading &&
         uiState.activeProjects.isEmpty() &&
         uiState.completedProjects.isEmpty()
@@ -113,7 +125,7 @@ private fun ProjectsContent(
                 .statusBarsPadding(),
             contentPadding = PaddingValues(top = 18.dp, bottom = 32.dp),
         ) {
-            // Header: clean "Projects" title + "+ New" action pill
+            // Header: clean "Projects" title + CompactPrimaryPillButton "+ New"
             item(key = "projects_header") {
                 Row(
                     modifier = Modifier
@@ -127,41 +139,24 @@ private fun ProjectsContent(
                         style = typography.displayLarge.copy(color = colors.textPrimary),
                     )
 
-                    val pillShape = RoundedCornerShape(radii.pill)
-                    Row(
-                        modifier = Modifier
-                            .clip(pillShape)
-                            .background(colors.surfaceElevated)
-                            .border(1.5.dp, colors.borderTactile, pillShape)
-                            .clickable(role = Role.Button) {
-                                feedback.performLightClick(view)
-                                onOpenCreateProject()
-                            }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        ProjectPlusIcon(tint = colors.accentPrimaryGlow, size = 14.dp)
-                        BasicText(
-                            text = "New",
-                            style = typography.bodyMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = colors.textPrimary,
-                            ),
-                        )
-                    }
+                    CompactPrimaryPillButton(
+                        text = "New",
+                        onClick = onOpenCreateProject,
+                        leadingIcon = { ProjectPlusIcon(tint = colors.ctaPrimaryText, size = 13.dp) },
+                    )
                 }
             }
 
-            if (uiState.bannerMessage != null) {
-                item(key = "projects_banner_${uiState.bannerMessage.id}") {
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
+            item(key = "projects_banner") {
+                AnimatedVisibility(
+                    visible = uiState.bannerMessage != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    val banner = uiState.bannerMessage ?: lastBanner
+                    if (banner != null) {
                         ProjectBannerCard(
-                            banner = uiState.bannerMessage,
+                            banner = banner,
                             onDismiss = onDismissBanner,
                             modifier = Modifier
                                 .padding(horizontal = spacing.screenHorizontal)
@@ -173,33 +168,16 @@ private fun ProjectsContent(
 
             if (isEmpty) {
                 item(key = "projects_empty_state") {
-                    SoftElevatedCard(
+                    SparkEmptyState(
+                        headline = "No projects yet",
+                        subtitle = "Break work into S, M, and L tasks, pin priorities to Today, and earn +150 XP when a project clears.",
+                        ctaLabel = "New Project",
+                        onCtaClick = onOpenCreateProject,
+                        ctaLeadingIcon = { ProjectPlusIcon(tint = colors.ctaPrimaryText, size = 16.dp) },
                         modifier = Modifier
-                            .fillMaxWidth()
                             .padding(horizontal = spacing.screenHorizontal)
                             .padding(top = 24.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                BasicText(
-                                    text = "No projects yet",
-                                    style = typography.displayMedium.copy(color = colors.textPrimary),
-                                )
-                                BasicText(
-                                    text = "Break work into S, M, and L tasks, pin priorities to Today, and earn +150 XP when a project clears.",
-                                    style = typography.bodyMedium.copy(color = colors.textSecondary),
-                                )
-                            }
-                            PrimaryPillButton(
-                                text = "+ New Project",
-                                onClick = onOpenCreateProject,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
+                    )
                 }
             } else {
                 // Active Projects Section
@@ -210,12 +188,16 @@ private fun ProjectsContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = spacing.screenHorizontal)
                                 .padding(top = 22.dp, bottom = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             BasicText(
-                                text = "ACTIVE (${uiState.activeProjects.size})",
-                                style = typography.sectionOverline.copy(color = colors.textSecondary),
+                                text = "Active",
+                                style = typography.sectionTitle.copy(color = colors.textPrimary),
+                            )
+                            BasicText(
+                                text = "${uiState.activeProjects.size}",
+                                style = typography.bodySmall.tabular().copy(color = colors.textMuted),
                             )
                         }
                     }
@@ -242,7 +224,7 @@ private fun ProjectsContent(
                                 .fillMaxWidth()
                                 .padding(horizontal = spacing.screenHorizontal)
                                 .padding(top = 14.dp, bottom = 10.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(radii.badge))
                                 .clickable(role = Role.Button) {
                                     feedback.performLightClick(view)
                                     onToggleCompletedSection()
@@ -256,8 +238,12 @@ private fun ProjectsContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 BasicText(
-                                    text = "COMPLETED (${uiState.completedProjects.size})",
-                                    style = typography.sectionOverline.copy(color = colors.semanticMastery),
+                                    text = "Completed",
+                                    style = typography.sectionTitle.copy(color = colors.semanticMastery),
+                                )
+                                BasicText(
+                                    text = "${uiState.completedProjects.size}",
+                                    style = typography.bodySmall.tabular().copy(color = colors.semanticMastery),
                                 )
                             }
                             ProjectChevronIcon(
@@ -296,8 +282,25 @@ private fun ProjectsContent(
                 onHasDeadlineChange = onEditorHasDeadlineChange,
                 onDeadlineDaysChange = onEditorDeadlineDaysChange,
                 onSubmit = onEditorSubmit,
-                onDelete = editorDraft.editingProjectId?.let { id -> { onEditorDelete(id) } },
+                onDelete = editorDraft.editingProjectId?.let { id ->
+                    {
+                        pendingDeleteProject = id to editorDraft.title.trim().ifEmpty { "this project" }
+                    }
+                },
                 onDismiss = onEditorDismiss,
+            )
+        }
+
+        pendingDeleteProject?.let { (projectId, projectTitle) ->
+            SparkConfirmSheet(
+                title = "Delete Project?",
+                message = "\"$projectTitle\" and all its tasks will be removed.",
+                confirmLabel = "Delete Project",
+                onConfirm = {
+                    pendingDeleteProject = null
+                    onEditorDelete(projectId)
+                },
+                onDismiss = { pendingDeleteProject = null },
             )
         }
     }
@@ -401,17 +404,15 @@ private fun ProjectSummaryCard(
                 }
                 BasicText(
                     text = taskCountLabel,
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         color = colors.textSecondary,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
                 BasicText(
                     text = "${(card.progressFraction * 100).toInt()}%",
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         fontWeight = FontWeight.Bold,
                         color = if (card.isFullyCompleted) colors.semanticMastery else colors.textPrimary,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
             }
@@ -447,11 +448,10 @@ internal fun ProjectDeadlineChip(
         ProjectCalendarIcon(tint = contentColor, size = 12.dp)
         BasicText(
             text = label,
-            style = typography.bodySmall.copy(
+            style = typography.bodySmall.tabular().copy(
                 fontSize = 12.sp,
                 fontWeight = if (isUrgent) FontWeight.Bold else FontWeight.SemiBold,
                 color = contentColor,
-                fontFeatureSettings = "tnum",
             ),
             maxLines = 1,
         )

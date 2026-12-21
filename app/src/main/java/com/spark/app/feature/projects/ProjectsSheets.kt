@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,9 +28,76 @@ import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.SubjectColorPalette
 import com.spark.app.core.designsystem.components.InvertedToggleSwitch
 import com.spark.app.core.designsystem.components.PrimaryPillButton
+import com.spark.app.core.designsystem.components.SegmentedOption
 import com.spark.app.core.designsystem.components.SparkBottomSheet
 import com.spark.app.core.designsystem.components.SparkDarkTextField
+import com.spark.app.core.designsystem.components.SparkSegmentedPillSelector
+import com.spark.app.core.designsystem.tabular
+import com.spark.app.domain.engine.XpRankEngine
+import com.spark.app.domain.model.TaskSize
 import java.time.LocalDate
+
+/**
+ * Quick-Add Project Task bottom sheet built on [SparkBottomSheet]:
+ * Spacious text input + one-tap S (+15 XP) / M (+40 XP) / L (+90 XP) effort selector + CTA.
+ */
+@Composable
+fun QuickAddProjectTaskSheet(
+    draft: QuickAddProjectTaskDraft,
+    onTitleChange: (String) -> Unit,
+    onSizeSelected: (TaskSize) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sizeOptions = remember {
+        listOf(
+            SegmentedOption(
+                value = TaskSize.S,
+                label = "S",
+                badge = "+${XpRankEngine.TASK_S_XP}",
+            ),
+            SegmentedOption(
+                value = TaskSize.M,
+                label = "M",
+                badge = "+${XpRankEngine.TASK_M_XP}",
+            ),
+            SegmentedOption(
+                value = TaskSize.L,
+                label = "L",
+                badge = "+${XpRankEngine.TASK_L_XP}",
+            ),
+        )
+    }
+
+    SparkBottomSheet(
+        title = "New Project Task",
+        onDismiss = onDismiss,
+        bodySpacing = 20.dp,
+        footer = {
+            PrimaryPillButton(
+                text = "Add Task",
+                onClick = onSubmit,
+                enabled = draft.canSubmit,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    ) {
+        SparkDarkTextField(
+            value = draft.title,
+            onValueChange = onTitleChange,
+            placeholder = "What's the next deliverable?",
+            onDone = {
+                if (draft.canSubmit) onSubmit()
+            },
+        )
+
+        SparkSegmentedPillSelector(
+            options = sizeOptions,
+            selected = draft.size,
+            onSelected = onSizeSelected,
+        )
+    }
+}
 
 /**
  * T5.1 — Add / Edit Project sheet built on the in-window [SparkBottomSheet]
@@ -68,12 +137,12 @@ fun AddProjectSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(radii.pill))
                         .clickable(role = Role.Button) {
                             feedback.performLightClick(view)
                             onDelete()
-                        }
-                        .padding(vertical = 10.dp),
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(
@@ -142,17 +211,15 @@ fun AddProjectSheet(
                         text = "DEADLINE",
                         style = typography.sectionOverline.copy(color = colors.textSecondary),
                     )
-                    BasicText(
-                        text = if (draft.hasDeadline) {
-                            formatShortProjectDate(today.plusDays(draft.deadlineDaysFromToday.toLong()))
-                        } else {
-                            "Optional target date"
-                        },
-                        style = typography.bodySmall.copy(
-                            color = if (draft.hasDeadline) colors.accentPrimaryGlow else colors.textMuted,
-                            fontWeight = if (draft.hasDeadline) FontWeight.Bold else FontWeight.Medium,
-                        ),
-                    )
+                    if (!draft.hasDeadline) {
+                        BasicText(
+                            text = "Optional target date",
+                            style = typography.bodySmall.copy(
+                                color = colors.textMuted,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                        )
+                    }
                 }
                 InvertedToggleSwitch(
                     checked = draft.hasDeadline,
@@ -212,17 +279,16 @@ private fun ProjectDeadlineStepper(
                 ) {
                     BasicText(
                         text = "+${offset}d",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontWeight = FontWeight.Bold,
                             color = if (isSelected) colors.accentPrimaryGlow else colors.textSecondary,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
             }
         }
 
-        val stepperShape = RoundedCornerShape(16.dp)
+        val stepperShape = RoundedCornerShape(radii.compactCard)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -242,9 +308,8 @@ private fun ProjectDeadlineStepper(
                 val targetDate = today.plusDays(daysFromToday.toLong())
                 BasicText(
                     text = formatShortProjectDate(targetDate),
-                    style = typography.titleMedium.copy(
+                    style = typography.titleMedium.tabular().copy(
                         color = colors.textPrimary,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
                 val caption = when {
@@ -255,7 +320,7 @@ private fun ProjectDeadlineStepper(
                 }
                 BasicText(
                     text = caption,
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         fontSize = 12.sp,
                         color = if (daysFromToday < 0) colors.semanticDanger else colors.textSecondary,
                     ),

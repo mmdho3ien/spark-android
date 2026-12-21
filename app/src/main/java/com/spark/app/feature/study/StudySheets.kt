@@ -12,14 +12,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,6 +46,7 @@ import com.spark.app.core.designsystem.components.SparkDarkTextField
 import com.spark.app.core.designsystem.components.SparkSegmentedPillSelector
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.engine.XpRankEngine
 import com.spark.app.domain.model.Book
 import com.spark.app.domain.model.ExamStage
@@ -139,7 +143,7 @@ fun AddBookSheet(
                 )
                 BasicText(
                     text = "Auto-creates Chapter 1–${draft.chapterCount}",
-                    style = typography.bodySmall.copy(color = colors.textMuted),
+                    style = typography.bodySmall.tabular().copy(color = colors.textMuted),
                 )
             }
 
@@ -236,13 +240,15 @@ fun AddHomeworkSheet(
                         text = "DEADLINE",
                         style = typography.sectionOverline.copy(color = colors.textSecondary),
                     )
-                    BasicText(
-                        text = formatShortStudyDate(draft.resolveDueDate(today)),
-                        style = typography.bodySmall.copy(
-                            color = colors.accentPrimaryGlow,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
+                    if (draft.deadlinePreset != HomeworkDeadlinePreset.CUSTOM) {
+                        BasicText(
+                            text = formatShortStudyDate(draft.resolveDueDate(today)),
+                            style = typography.bodySmall.tabular().copy(
+                                color = colors.accentPrimaryGlow,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                    }
                 }
 
                 SparkSegmentedPillSelector(
@@ -268,7 +274,7 @@ fun AddHomeworkSheet(
 
 /**
  * T4.3 — Add Exam sheet:
- * Select Book -> optional Title -> multi-select chapter chips -> quick Exam Date selector.
+ * Select Book -> optional Title -> scrollable height-capped chapter chips -> Exam Date selector.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -355,7 +361,7 @@ fun AddExamSheet(
                     ) {
                         BasicText(
                             text = "CHAPTERS (${draft.selectedChapterIndices.size}/${sortedChapters.size})",
-                            style = typography.sectionOverline.copy(color = colors.textSecondary),
+                            style = typography.sectionOverline.tabular().copy(color = colors.textSecondary),
                         )
                         BasicText(
                             text = if (allSelected) "Clear" else "Select All",
@@ -373,43 +379,50 @@ fun AddExamSheet(
                         )
                     }
 
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .verticalScroll(rememberScrollState()),
                     ) {
-                        sortedChapters.forEach { chapter ->
-                            val selected = chapter.index in draft.selectedChapterIndices
-                            val chipShape = RoundedCornerShape(radii.pill)
-                            Row(
-                                modifier = Modifier
-                                    .clip(chipShape)
-                                    .background(if (selected) colors.surfaceFeatured else colors.surfaceElevated)
-                                    .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) colors.accentPrimary else colors.borderSubtle,
-                                        shape = chipShape,
-                                    )
-                                    .clickable(role = Role.Checkbox) {
-                                        feedback.performLightClick(view)
-                                        onToggleChapter(chapter.index)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            sortedChapters.forEach { chapter ->
+                                val selected = chapter.index in draft.selectedChapterIndices
+                                val chipShape = RoundedCornerShape(radii.pill)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(chipShape)
+                                        .background(if (selected) colors.surfaceFeatured else colors.surfaceElevated)
+                                        .border(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) colors.accentPrimary else colors.borderSubtle,
+                                            shape = chipShape,
+                                        )
+                                        .clickable(role = Role.Checkbox) {
+                                            feedback.performLightClick(view)
+                                            onToggleChapter(chapter.index)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (selected) {
+                                        StudyCheckIcon(tint = colors.accentPrimaryGlow, size = 12.dp)
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                if (selected) {
-                                    StudyCheckIcon(tint = colors.accentPrimaryGlow, size = 12.dp)
+                                    BasicText(
+                                        text = chapter.title,
+                                        style = typography.bodySmall.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) colors.textPrimary else colors.textSecondary,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                                BasicText(
-                                    text = chapter.title,
-                                    style = typography.bodySmall.copy(
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) colors.textPrimary else colors.textSecondary,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
                             }
                         }
                     }
@@ -417,23 +430,10 @@ fun AddExamSheet(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BasicText(
-                        text = "EXAM DATE",
-                        style = typography.sectionOverline.copy(color = colors.textSecondary),
-                    )
-                    BasicText(
-                        text = formatShortStudyDate(draft.resolveExamDate(today)),
-                        style = typography.bodySmall.copy(
-                            color = colors.accentPrimaryGlow,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                    )
-                }
+                BasicText(
+                    text = "EXAM DATE",
+                    style = typography.sectionOverline.copy(color = colors.textSecondary),
+                )
 
                 DateOffsetStepperRow(
                     daysFromToday = draft.daysFromToday,
@@ -756,7 +756,7 @@ private fun DateOffsetStepperRow(
             }
         }
 
-        val stepperShape = RoundedCornerShape(16.dp)
+        val stepperShape = RoundedCornerShape(radii.compactCard)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -776,9 +776,8 @@ private fun DateOffsetStepperRow(
                 val targetDate = today.plusDays(daysFromToday.toLong())
                 BasicText(
                     text = formatShortStudyDate(targetDate),
-                    style = typography.titleMedium.copy(
+                    style = typography.titleMedium.tabular().copy(
                         color = colors.textPrimary,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
                 val offsetCaption = when (daysFromToday) {
@@ -788,7 +787,7 @@ private fun DateOffsetStepperRow(
                 }
                 BasicText(
                     text = offsetCaption,
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         fontSize = 12.sp,
                         color = colors.textSecondary,
                     ),

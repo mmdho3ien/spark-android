@@ -3,8 +3,10 @@ package com.spark.app.feature.today
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,9 +54,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.FontDisplay
 import com.spark.app.core.designsystem.SparkColors
 import com.spark.app.core.designsystem.SparkTheme
+import com.spark.app.core.designsystem.components.CompactPrimaryPillButton
+import com.spark.app.core.designsystem.components.SparkEmptyState
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.components.ThickProgressBar
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.model.ExamStage
 import com.spark.app.domain.model.Routine
 import com.spark.app.domain.model.RoutineMode
@@ -136,6 +141,11 @@ private fun TodayScreenContent(
     val colors = SparkTheme.colors
     val spacing = SparkTheme.spacing
 
+    var lastBanner by remember { mutableStateOf(uiState.bannerMessage) }
+    if (uiState.bannerMessage != null) {
+        lastBanner = uiState.bannerMessage
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -145,7 +155,7 @@ private fun TodayScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(top = 18.dp, bottom = 32.dp),
         ) {
             // 1. Editorial Header + Compact HUD
             item(key = "editorial_header") {
@@ -162,15 +172,16 @@ private fun TodayScreenContent(
             }
 
             // Optional transient milestone / rank-up / streak celebration banner
-            if (uiState.bannerMessage != null) {
-                item(key = "banner_${uiState.bannerMessage.id}") {
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
+            item(key = "today_banner") {
+                AnimatedVisibility(
+                    visible = uiState.bannerMessage != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    val banner = uiState.bannerMessage ?: lastBanner
+                    if (banner != null) {
                         TodayMilestoneBanner(
-                            banner = uiState.bannerMessage,
+                            banner = banner,
                             onDismiss = onDismissBanner,
                             modifier = Modifier
                                 .padding(horizontal = spacing.screenHorizontal)
@@ -215,8 +226,12 @@ private fun TodayScreenContent(
 
             if (uiState.todayTasks.isEmpty()) {
                 item(key = "tasks_empty") {
-                    EmptyTodayTasksState(
-                        onAddFirstClick = onOpenQuickAddTask,
+                    SparkEmptyState(
+                        headline = "Nothing pinned for today",
+                        subtitle = "Add a quick task or pin work from Study and Projects to build momentum.",
+                        ctaLabel = "Add First Task",
+                        onCtaClick = onOpenQuickAddTask,
+                        ctaLeadingIcon = { PlusIcon(tint = colors.ctaPrimaryText, size = 16.dp) },
                         modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
                     )
                 }
@@ -281,17 +296,19 @@ private fun TodayEditorialHeader(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
-    val radii = SparkTheme.radii
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left: Editorial DisplayLarge title + crisp uppercase date line
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // Left: Editorial DisplayLarge title + clean bodySmall date line
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             BasicText(
                 text = "Today",
                 style = typography.displayLarge.copy(color = colors.textPrimary),
@@ -300,52 +317,43 @@ private fun TodayEditorialHeader(
             if (dateLabel.isNotBlank()) {
                 BasicText(
                     text = dateLabel,
-                    style = typography.sectionOverline.copy(color = colors.textSecondary),
+                    style = typography.bodySmall.copy(color = colors.textSecondary),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
 
-        // Right: Tight inline HUD cluster + clean circular avatar trigger
+        // Right: Unboxed inline HUD cluster directly on Midnight Ink + 40dp circular avatar
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val hudShape = RoundedCornerShape(radii.pill)
             Row(
-                modifier = Modifier
-                    .clip(hudShape)
-                    .background(if (isBoosterActive) colors.surfaceFeatured else colors.surfaceElevated)
-                    .border(
-                        width = 1.dp,
-                        color = if (isBoosterActive) colors.semanticXp.copy(alpha = 0.7f) else colors.borderSubtle,
-                        shape = hudShape,
-                    )
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 InlineHudStat(
                     value = formatCompactXp(totalXp) + if (isBoosterActive) " 2x" else "",
                     valueColor = colors.semanticXp,
-                    icon = { XpBoltIcon(tint = colors.semanticXp, size = 13.dp) },
+                    icon = { XpBoltIcon(tint = colors.semanticXp, size = 14.dp) },
                 )
                 InlineHudStat(
                     value = "$currentStreak",
                     valueColor = colors.accentPrimary,
-                    icon = { PurpleFlameIcon(tint = colors.accentPrimary, size = 13.dp) },
+                    icon = { PurpleFlameIcon(tint = colors.accentPrimary, size = 14.dp) },
                 )
                 InlineHudStat(
                     value = "$mainFreezes",
                     valueColor = colors.accentPrimaryGlow,
-                    icon = { FreezeCrystalIcon(tint = colors.accentPrimaryGlow, size = 13.dp) },
+                    icon = { FreezeCrystalIcon(tint = colors.accentPrimaryGlow, size = 14.dp) },
                 )
             }
 
             val initial = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "S"
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(colors.surfaceFeatured)
                     .border(1.5.dp, colors.accentPrimary, CircleShape)
@@ -380,10 +388,9 @@ private fun InlineHudStat(
         icon()
         BasicText(
             text = value,
-            style = SparkTheme.typography.bodySmall.copy(
+            style = SparkTheme.typography.bodySmall.tabular().copy(
                 fontWeight = FontWeight.Bold,
                 color = valueColor,
-                fontFeatureSettings = "tnum",
             ),
             maxLines = 1,
         )
@@ -591,9 +598,8 @@ private fun OpenCanvasMetricColumn(
         ) {
             BasicText(
                 text = figure,
-                style = typography.displayMedium.copy(
+                style = typography.displayMedium.tabular().copy(
                     color = if (isMastery) colors.semanticMastery else colors.textPrimary,
-                    fontFeatureSettings = "tnum",
                 ),
                 maxLines = 1,
             )
@@ -614,11 +620,10 @@ private fun OpenCanvasMetricColumn(
 
         BasicText(
             text = caption,
-            style = typography.bodySmall.copy(
+            style = typography.bodySmall.tabular().copy(
                 fontSize = 11.sp,
                 lineHeight = 14.sp,
                 color = if (isMastery) colors.semanticMastery else colors.textMuted,
-                fontFeatureSettings = "tnum",
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -719,16 +724,15 @@ private fun RoutinesHorizontalRailSection(
             ) {
                 BasicText(
                     text = "Routines",
-                    style = typography.ctaLabel.copy(color = colors.textPrimary),
+                    style = typography.sectionTitle.copy(color = colors.textPrimary),
                 )
                 if (routines.isNotEmpty()) {
                     val doneCount = routines.count { it.isCompletedToday }
                     BasicText(
                         text = "$doneCount/${routines.size}",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             color = if (doneCount == routines.size) colors.semanticMastery
                             else colors.textMuted,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
@@ -856,13 +860,13 @@ private fun RoutineRailTile(
 
     TactileCard(
         modifier = Modifier
-            .width(128.dp)
+            .width(140.dp)
             .height(140.dp),
         variant = TactileCardVariant.Compact,
         enabled = !isDone,
         onClick = onTap,
         contentPadding = PaddingValues(12.dp),
-        containerColor = if (isDone) colors.surfaceTactile else colors.surfaceTactile,
+        containerColor = colors.surfaceTactile,
         borderColor = borderColor,
         lipColor = lipColor,
     ) {
@@ -890,12 +894,11 @@ private fun RoutineRailTile(
                     )
                     BasicText(
                         text = "${routine.miniStreak}",
-                        style = typography.bodySmall.copy(
+                        style = typography.bodySmall.tabular().copy(
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (routine.miniStreak > 0) colors.accentPrimaryGlow else colors.textMuted,
-                            fontFeatureSettings = "tnum",
                         ),
                     )
                 }
@@ -932,7 +935,7 @@ private fun RoutineRailTile(
                             .clip(CircleShape)
                             .background(if (isDone) colors.semanticMastery else colors.surfaceElevated)
                             .border(
-                                width = 2.dp,
+                                width = 1.5.dp,
                                 color = if (isDone) colors.semanticMastery else colors.accentPrimary,
                                 shape = CircleShape,
                             ),
@@ -969,10 +972,9 @@ private fun RoutineRailTile(
                         }
                         BasicText(
                             text = "${routine.currentCount}/${routine.targetCount}",
-                            style = typography.bodyMedium.copy(
+                            style = typography.bodyMedium.tabular().copy(
                                 fontFamily = FontDisplay,
                                 color = if (isDone) colors.semanticMastery else colors.accentPrimaryGlow,
-                                fontFeatureSettings = "tnum",
                             ),
                         )
                     }
@@ -991,8 +993,8 @@ private fun AddRoutineRailTile(
 
     TactileCard(
         modifier = Modifier
-            .width(148.dp)
-            .height(112.dp),
+            .width(140.dp)
+            .height(140.dp),
         variant = TactileCardVariant.Compact,
         onClick = onClick,
         containerColor = colors.surfaceTactile,
@@ -1015,7 +1017,7 @@ private fun AddRoutineRailTile(
                 PlusIcon(tint = colors.accentPrimaryGlow, size = 16.dp)
             }
             BasicText(
-                text = "+ Add Routine",
+                text = "Add Routine",
                 style = typography.bodyMedium.copy(color = colors.textPrimary),
                 maxLines = 1,
             )
@@ -1066,9 +1068,6 @@ private fun TodayTasksSectionHeader(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
-    val radii = SparkTheme.radii
-    val feedback = SparkTheme.feedback
-    val view = LocalView.current
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -1081,80 +1080,24 @@ private fun TodayTasksSectionHeader(
         ) {
             BasicText(
                 text = "Tasks",
-                style = typography.ctaLabel.copy(color = colors.textPrimary),
+                style = typography.sectionTitle.copy(color = colors.textPrimary),
             )
             if (totalCount > 0) {
                 BasicText(
                     text = "$completedCount/$totalCount",
-                    style = typography.bodySmall.copy(
+                    style = typography.bodySmall.tabular().copy(
                         color = if (completedCount == totalCount) colors.semanticMastery
                         else colors.textMuted,
-                        fontFeatureSettings = "tnum",
                     ),
                 )
             }
         }
 
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(radii.pill))
-                .background(colors.ctaPrimaryBg)
-                .clickable(role = Role.Button) {
-                    feedback.performLightClick(view)
-                    onAddClick()
-                }
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            PlusIcon(tint = colors.ctaPrimaryText, size = 12.dp)
-            BasicText(
-                text = "Add",
-                style = typography.bodySmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = colors.ctaPrimaryText,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun EmptyTodayTasksState(
-    onAddFirstClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = SparkTheme.colors
-    val typography = SparkTheme.typography
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        BasicText(
-            text = "Nothing pinned for today.",
-            style = typography.bodyMedium.copy(color = colors.textSecondary),
+        CompactPrimaryPillButton(
+            text = "Add",
+            onClick = onAddClick,
+            leadingIcon = { PlusIcon(tint = colors.ctaPrimaryText, size = 13.dp) },
         )
-        TactileCard(
-            modifier = Modifier.fillMaxWidth(),
-            variant = TactileCardVariant.Compact,
-            onClick = onAddFirstClick,
-            borderColor = colors.accentPrimary.copy(alpha = 0.5f),
-            lipColor = colors.accentPrimaryDark,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PlusIcon(tint = colors.accentPrimaryGlow, size = 15.dp)
-                Spacer(modifier = Modifier.width(8.dp))
-                BasicText(
-                    text = "Add first task",
-                    style = typography.titleMedium.copy(color = colors.textPrimary),
-                )
-            }
-        }
     }
 }
 
@@ -1167,6 +1110,9 @@ private fun TodayTaskRow(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
+    val radii = SparkTheme.radii
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
 
     val sourceColor = resolveTaskSourceColor(task, colors)
     val isLinked = task.sourceType != TaskSourceType.MANUAL
@@ -1183,14 +1129,14 @@ private fun TodayTaskRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Bold circular tactile checkbox
+            // Bold circular tactile checkbox tinted by source color
             Box(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(if (task.isCompleted) colors.semanticMastery else Color.Transparent)
                     .border(
-                        width = 2.dp,
+                        width = 1.5.dp,
                         color = if (task.isCompleted) colors.semanticMastery else sourceColor,
                         shape = CircleShape,
                     ),
@@ -1201,7 +1147,7 @@ private fun TodayTaskRow(
                 }
             }
 
-            // Clear task title (+ subtle origin tag only when linked from Study/Project)
+            // Clear task title (+ calm muted origin label only when linked from Study/Project)
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1219,32 +1165,27 @@ private fun TodayTaskRow(
                     BasicText(
                         text = resolveTaskSourceLabel(task),
                         style = typography.bodySmall.copy(
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            color = sourceColor,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = colors.textSecondary,
                         ),
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            // Subtle colored source dot + compact S/M/L badge + unobtrusive delete/unpin
+            // Compact S/M/L tag (SparkRadii.badge) + 40dp delete/unpin touch target with haptic feedback
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(sourceColor),
-                )
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(radii.badge))
                         .background(colors.surfaceElevated)
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                        .border(1.dp, colors.borderSubtle, RoundedCornerShape(radii.badge))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     BasicText(
                         text = task.size.name,
@@ -1258,15 +1199,18 @@ private fun TodayTaskRow(
 
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onDeleteOrUnpin),
+                        .clickable(role = Role.Button) {
+                            feedback.performLightClick(view)
+                            onDeleteOrUnpin()
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isLinked) {
-                        CloseIcon(tint = colors.textMuted, size = 13.dp)
+                        CloseIcon(tint = colors.textMuted, size = 14.dp)
                     } else {
-                        TrashIcon(tint = colors.textMuted, size = 13.dp)
+                        TrashIcon(tint = colors.textMuted, size = 14.dp)
                     }
                 }
             }

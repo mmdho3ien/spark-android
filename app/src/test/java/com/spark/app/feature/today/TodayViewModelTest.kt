@@ -407,7 +407,7 @@ class TodayViewModelTest {
         advanceUntilIdle()
 
         val zeroHero = zeroStreakVm.uiState.value.hero
-        assertEquals("SUN · DEC 20", zeroStreakVm.uiState.value.todayDateLabel)
+        assertEquals("Sun · Dec 20", zeroStreakVm.uiState.value.todayDateLabel)
         assertEquals("Ignite Day 1", zeroHero.headline)
         assertTrue(zeroHero.isDayOnePrompt)
         assertFalse(zeroHero.isStreakAtRisk)
