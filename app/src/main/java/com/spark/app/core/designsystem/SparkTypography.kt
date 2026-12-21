@@ -54,6 +54,20 @@ data class SparkTypography(
         lineHeight = 24.sp,
         letterSpacing = (-0.02).em,
     ),
+    val sectionTitle: TextStyle = TextStyle(
+        fontFamily = FontDisplay,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.02).em,
+    ),
+    val compactCtaLabel: TextStyle = TextStyle(
+        fontFamily = FontDisplay,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        letterSpacing = (-0.01).em,
+    ),
     val titleMedium: TextStyle = TextStyle(
         fontFamily = FontUi,
         fontWeight = FontWeight.Bold,
@@ -80,3 +94,9 @@ data class SparkTypography(
         letterSpacing = 0.08.em,
     ),
 )
+
+/**
+ * Applies tabular numerals (`tnum`) to any Spark typography style for jitter-free timers,
+ * XP counters, scores, and countdown badges.
+ */
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")

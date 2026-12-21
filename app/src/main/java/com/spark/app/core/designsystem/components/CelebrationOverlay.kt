@@ -8,8 +8,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,12 +24,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,11 +43,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -55,17 +59,24 @@ import com.spark.app.core.celebration.CelebrationEvent
 import com.spark.app.core.designsystem.FontDisplay
 import com.spark.app.core.designsystem.SparkColors
 import com.spark.app.core.designsystem.SparkTheme
+import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.engine.WeeklyChestReward
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Reusable in-window full-screen Celebration Overlay built strictly on Compose Foundation & Animation
- * (zero Material 3, zero Android Dialog, zero orange).
+ * Full-bleed in-window Celebration Overlay built strictly on Compose Foundation & Animation
+ * (zero Material 3, zero Android Dialog, strictly zero orange).
  *
- * Displays Rank-Up, Achievement Level-Up, Project Clear, and Weekly Reward Chest celebrations
- * with radial burst particles, emblem pop-in animation, and sequential queue continuation.
+ * - `RankUp` & `WeeklyChest`: full-bleed Electric Lavender (`#8A66FF`) canvas with `#0B0B14` + `#F5F6FA`
+ *   bold two-tone display typography.
+ * - `ProjectClear` & `AchievementLevelUp`: full-bleed Deep Electric Lavender (`#4F34B8`) canvas with
+ *   Emerald (`#2CE59B`) + `#F5F6FA` bold two-tone display typography.
+ *
+ * Uses GPU-accelerated `graphicsLayer` scaling (no dp layout thrashing), `verticalScroll` safety for
+ * compact screens and large fonts, automatic `"1 of N"` batch queue tracking, and a single tactile
+ * white [PrimaryPillButton] pinned cleanly above navigation bar insets.
  */
 @Composable
 fun CelebrationOverlay(
@@ -75,10 +86,19 @@ fun CelebrationOverlay(
     modifier: Modifier = Modifier,
 ) {
     val colors = SparkTheme.colors
+    val typography = SparkTheme.typography
+    val spacing = SparkTheme.spacing
+    val radii = SparkTheme.radii
+
     var renderedEvent by remember { mutableStateOf<CelebrationEvent?>(null) }
+    var batchTotal by remember { mutableIntStateOf(0) }
 
     if (event != null) {
         renderedEvent = event
+        val activeTotal = 1 + remainingCount.coerceAtLeast(0)
+        if (activeTotal > batchTotal) {
+            batchTotal = activeTotal
+        }
     }
 
     BackHandler(enabled = event != null) {
@@ -95,6 +115,7 @@ fun CelebrationOverlay(
             onDispose {
                 if (event == null) {
                     renderedEvent = null
+                    batchTotal = 0
                 }
             }
         }
@@ -105,187 +126,270 @@ fun CelebrationOverlay(
         }
 
         val burstProgress = remember(current.id) { Animatable(0f) }
-        val emblemScale = remember(current.id) { Animatable(0.62f) }
+        val emblemScale = remember(current.id) { Animatable(0.58f) }
+        val contentScale = remember(current.id) { Animatable(0.94f) }
 
         LaunchedEffect(current.id) {
             burstProgress.snapTo(0f)
-            emblemScale.snapTo(0.62f)
             burstProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
             )
         }
         LaunchedEffect(current.id) {
+            emblemScale.snapTo(0.58f)
             emblemScale.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(dampingRatio = 0.56f, stiffness = 420f),
             )
         }
+        LaunchedEffect(current.id) {
+            contentScale.snapTo(0.94f)
+            contentScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.74f, stiffness = 460f),
+            )
+        }
+
+        val safeRemaining = remainingCount.coerceAtLeast(0)
+        val queuePosition = (batchTotal - safeRemaining).coerceIn(1, batchTotal.coerceAtLeast(1))
+        val showQueueCounter = batchTotal > 1
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.bgCanvas.copy(alpha = 0.88f))
+                .background(presentation.canvasColor)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {},
-                )
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            contentAlignment = Alignment.Center,
+                ),
         ) {
+            // Subtle full-bleed radial ambient glow (strictly lavender / emerald spectrum)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val glowCenter = Offset(size.width * 0.5f, size.height * 0.34f)
+                val glowRadius = size.maxDimension * 0.58f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            presentation.ambientGlowColor,
+                            Color.Transparent,
+                        ),
+                        center = glowCenter,
+                        radius = glowRadius,
+                    ),
+                    radius = glowRadius,
+                    center = glowCenter,
+                )
+            }
+
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .animateEnterExit(
-                        enter = scaleIn(
-                            initialScale = 0.90f,
-                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 460f),
-                        ),
-                        exit = scaleOut(
-                            targetScale = 0.94f,
-                            animationSpec = tween(durationMillis = 160),
-                        ),
-                    ),
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = spacing.screenHorizontal, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
-                // Hero emblem with animated radial particle burst
-                Box(
-                    modifier = Modifier.size(196.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CelebrationBurstCanvas(
-                        progress = burstProgress.value,
-                        primaryColor = presentation.accentColor,
-                        secondaryColor = presentation.secondaryColor,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    CelebrationHeroEmblem(
-                        event = current,
-                        accentColor = presentation.accentColor,
-                        secondaryColor = presentation.secondaryColor,
-                        size = (108f * emblemScale.value).dp,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Category badge pill
-                val pillShape = RoundedCornerShape(SparkTheme.radii.pill)
-                Box(
-                    modifier = Modifier
-                        .clip(pillShape)
-                        .background(presentation.accentColor.copy(alpha = 0.16f))
-                        .border(
-                            width = 1.dp,
-                            color = presentation.accentColor.copy(alpha = 0.45f),
-                            shape = pillShape,
-                        )
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                ) {
-                    BasicText(
-                        text = presentation.categoryBadge,
-                        style = SparkTheme.typography.sectionOverline.copy(
-                            color = presentation.accentColor,
-                        ),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Hero title
-                BasicText(
-                    text = presentation.title,
-                    style = SparkTheme.typography.displayLarge.copy(
-                        color = colors.textPrimary,
-                        textAlign = TextAlign.Center,
-                    ),
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Descriptive subtitle
-                BasicText(
-                    text = presentation.subtitle,
-                    style = SparkTheme.typography.bodyMedium.copy(
-                        color = colors.textSecondary,
-                        textAlign = TextAlign.Center,
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Reward highlight card
-                val rewardShape = RoundedCornerShape(SparkTheme.radii.compactCard)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth(0.88f)
-                        .clip(rewardShape)
-                        .background(colors.surfaceFeatured)
-                        .border(
-                            width = 1.5.dp,
-                            color = presentation.accentColor.copy(alpha = 0.55f),
-                            shape = rewardShape,
-                        )
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    BasicText(
-                        text = presentation.rewardHeadline,
-                        style = SparkTheme.typography.ctaLabel.copy(
-                            color = presentation.rewardColor,
-                            textAlign = TextAlign.Center,
-                        ),
-                    )
-                    if (presentation.rewardDetail != null) {
+                // Optional top queue counter ("1 of N")
+                if (showQueueCounter) {
+                    val counterShape = RoundedCornerShape(radii.pill)
+                    Box(
+                        modifier = Modifier
+                            .clip(counterShape)
+                            .background(colors.bgCanvas.copy(alpha = 0.22f))
+                            .border(
+                                width = 1.dp,
+                                color = colors.textPrimary.copy(alpha = 0.22f),
+                                shape = counterShape,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
                         BasicText(
-                            text = presentation.rewardDetail,
-                            style = SparkTheme.typography.bodySmall.copy(
-                                color = colors.textSecondary,
-                                textAlign = TextAlign.Center,
+                            text = "$queuePosition of $batchTotal",
+                            style = typography.sectionOverline.tabular().copy(
+                                color = colors.textPrimary,
                             ),
                         )
                     }
-                }
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                PrimaryPillButton(
-                    text = if (remainingCount > 0) "Next" else "Continue",
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth(0.84f),
-                )
-
-                if (remainingCount > 0) {
+                } else {
                     Spacer(modifier = Modifier.height(12.dp))
-                    BasicText(
-                        text = "+$remainingCount more unlocked",
-                        style = SparkTheme.typography.bodySmall.copy(
-                            color = colors.textSecondary,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                        ),
-                    )
                 }
+
+                // Centered hero region with verticalScroll safety for small screens & large fonts
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .graphicsLayer {
+                                scaleX = contentScale.value
+                                scaleY = contentScale.value
+                            }
+                            .padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        // Hero emblem with GPU-scaled spring pop & radial particle burst
+                        Box(
+                            modifier = Modifier.size(204.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CelebrationBurstCanvas(
+                                progress = burstProgress.value,
+                                primaryColor = presentation.burstPrimaryColor,
+                                secondaryColor = presentation.burstSecondaryColor,
+                                tertiaryColor = presentation.burstTertiaryColor,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            CelebrationHeroEmblem(
+                                event = current,
+                                strokeColor = presentation.emblemStrokeColor,
+                                innerAccentColor = presentation.emblemAccentColor,
+                                size = 112.dp,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = emblemScale.value
+                                    scaleY = emblemScale.value
+                                },
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Compact category badge pill
+                        val badgeShape = RoundedCornerShape(radii.pill)
+                        Box(
+                            modifier = Modifier
+                                .clip(badgeShape)
+                                .background(presentation.badgeContainerColor)
+                                .border(
+                                    width = 1.dp,
+                                    color = presentation.badgeBorderColor,
+                                    shape = badgeShape,
+                                )
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            BasicText(
+                                text = presentation.categoryBadge,
+                                style = typography.sectionOverline.copy(
+                                    color = presentation.badgeTextColor,
+                                ),
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        // High-contrast bold two-tone DisplayLarge headline
+                        BasicText(
+                            text = presentation.headlineLead,
+                            style = typography.displayLarge.copy(
+                                color = presentation.headlineLeadColor,
+                                textAlign = TextAlign.Center,
+                            ),
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        BasicText(
+                            text = presentation.headlineHighlight,
+                            style = typography.displayLarge.copy(
+                                color = colors.textPrimary,
+                                textAlign = TextAlign.Center,
+                            ),
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Concise subtitle
+                        BasicText(
+                            text = presentation.subtitle,
+                            style = typography.bodyMedium.copy(
+                                color = presentation.subtitleColor,
+                                textAlign = TextAlign.Center,
+                            ),
+                            modifier = Modifier
+                                .widthIn(max = 320.dp)
+                                .padding(horizontal = 8.dp),
+                        )
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        // Compact high-contrast reward pill
+                        val rewardPillShape = RoundedCornerShape(radii.pill)
+                        Column(
+                            modifier = Modifier
+                                .clip(rewardPillShape)
+                                .background(presentation.rewardPillBg)
+                                .border(
+                                    width = 1.dp,
+                                    color = presentation.rewardPillBorder,
+                                    shape = rewardPillShape,
+                                )
+                                .padding(horizontal = 24.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            BasicText(
+                                text = presentation.rewardHeadline,
+                                style = typography.titleMedium.tabular().copy(
+                                    fontFamily = FontDisplay,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = presentation.rewardHeadlineColor,
+                                    textAlign = TextAlign.Center,
+                                ),
+                            )
+                            if (presentation.rewardDetail != null) {
+                                BasicText(
+                                    text = presentation.rewardDetail,
+                                    style = typography.bodySmall.tabular().copy(
+                                        color = colors.textPrimary.copy(alpha = 0.84f),
+                                        textAlign = TextAlign.Center,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Single full-width tactile white PrimaryPillButton pinned cleanly at the bottom
+                PrimaryPillButton(
+                    text = if (safeRemaining > 0) "Next" else presentation.primaryCtaLabel,
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
 }
 
 private data class CelebrationPresentation(
+    val canvasColor: Color,
+    val ambientGlowColor: Color,
     val categoryBadge: String,
-    val title: String,
+    val badgeContainerColor: Color,
+    val badgeBorderColor: Color,
+    val badgeTextColor: Color,
+    val headlineLead: String,
+    val headlineLeadColor: Color,
+    val headlineHighlight: String,
     val subtitle: String,
+    val subtitleColor: Color,
     val rewardHeadline: String,
     val rewardDetail: String?,
-    val accentColor: Color,
-    val secondaryColor: Color,
-    val rewardColor: Color,
+    val rewardPillBg: Color,
+    val rewardPillBorder: Color,
+    val rewardHeadlineColor: Color,
+    val emblemStrokeColor: Color,
+    val emblemAccentColor: Color,
+    val burstPrimaryColor: Color,
+    val burstSecondaryColor: Color,
+    val burstTertiaryColor: Color,
+    val primaryCtaLabel: String,
 )
 
 private fun presentationFor(
@@ -293,78 +397,162 @@ private fun presentationFor(
     colors: SparkColors,
 ): CelebrationPresentation = when (event) {
     is CelebrationEvent.RankUp -> CelebrationPresentation(
+        canvasColor = colors.celebrationLavender,
+        ambientGlowColor = colors.accentPrimaryGlow.copy(alpha = 0.34f),
         categoryBadge = "RANK UP",
-        title = event.newTitle,
+        badgeContainerColor = colors.bgCanvas.copy(alpha = 0.16f),
+        badgeBorderColor = colors.bgCanvas.copy(alpha = 0.24f),
+        badgeTextColor = colors.bgCanvas,
+        headlineLead = "Rank ${event.newRank} Unlocked",
+        headlineLeadColor = colors.bgCanvas,
+        headlineHighlight = event.newTitle,
         subtitle = "Promoted from Rank ${event.previousRank} to Rank ${event.newRank}",
-        rewardHeadline = "Rank ${event.newRank} Unlocked",
-        rewardDetail = event.xpAdded?.takeIf { it > 0L }?.let { "+$it XP earned" },
-        accentColor = colors.semanticXp,
-        secondaryColor = colors.accentPrimaryGlow,
-        rewardColor = colors.semanticXp,
+        subtitleColor = colors.bgCanvas.copy(alpha = 0.82f),
+        rewardHeadline = event.xpAdded?.takeIf { it > 0L }?.let { "+$it XP Earned" } ?: "Rank ${event.newRank} Achieved",
+        rewardDetail = "Keep your Spark streak alive",
+        rewardPillBg = colors.bgCanvas.copy(alpha = 0.26f),
+        rewardPillBorder = colors.bgCanvas.copy(alpha = 0.34f),
+        rewardHeadlineColor = colors.textPrimary,
+        emblemStrokeColor = colors.textPrimary,
+        emblemAccentColor = colors.accentPrimaryGlow,
+        burstPrimaryColor = colors.textPrimary,
+        burstSecondaryColor = colors.accentPrimaryGlow,
+        burstTertiaryColor = colors.bgCanvas.copy(alpha = 0.55f),
+        primaryCtaLabel = "Continue",
     )
 
     is CelebrationEvent.AchievementLevelUp -> CelebrationPresentation(
+        canvasColor = colors.celebrationDeepLavender,
+        ambientGlowColor = colors.semanticMastery.copy(alpha = 0.20f),
         categoryBadge = "ACHIEVEMENT LEVEL UP",
-        title = event.title,
+        badgeContainerColor = colors.bgCanvas.copy(alpha = 0.30f),
+        badgeBorderColor = colors.semanticMastery.copy(alpha = 0.45f),
+        badgeTextColor = colors.semanticMastery,
+        headlineLead = if (event.newLevel >= 8) "Max Level 8!" else "Level ${event.newLevel} Reached",
+        headlineLeadColor = colors.semanticMastery,
+        headlineHighlight = event.title,
         subtitle = if (event.newLevel >= 8) {
             "Mastered to maximum Level 8!"
         } else {
             "Upgraded from Level ${event.previousLevel} to Level ${event.newLevel}"
         },
+        subtitleColor = colors.textPrimary.copy(alpha = 0.84f),
         rewardHeadline = "+${event.xpAwarded} XP",
         rewardDetail = "Tier ${event.newLevel} / 8 unlocked",
-        accentColor = colors.semanticMastery,
-        secondaryColor = colors.accentPrimary,
-        rewardColor = colors.semanticMastery,
+        rewardPillBg = colors.bgCanvas.copy(alpha = 0.34f),
+        rewardPillBorder = colors.semanticMastery.copy(alpha = 0.45f),
+        rewardHeadlineColor = colors.semanticMastery,
+        emblemStrokeColor = colors.semanticMastery,
+        emblemAccentColor = colors.semanticMastery,
+        burstPrimaryColor = colors.semanticMastery,
+        burstSecondaryColor = colors.accentPrimaryGlow,
+        burstTertiaryColor = colors.textPrimary,
+        primaryCtaLabel = "Continue",
     )
 
     is CelebrationEvent.ProjectClear -> CelebrationPresentation(
+        canvasColor = colors.celebrationDeepLavender,
+        ambientGlowColor = colors.semanticMastery.copy(alpha = 0.22f),
         categoryBadge = "PROJECT CLEARED",
-        title = event.projectTitle,
+        badgeContainerColor = colors.bgCanvas.copy(alpha = 0.30f),
+        badgeBorderColor = colors.semanticMastery.copy(alpha = 0.45f),
+        badgeTextColor = colors.semanticMastery,
+        headlineLead = "Project Cleared!",
+        headlineLeadColor = colors.semanticMastery,
+        headlineHighlight = event.projectTitle,
         subtitle = "Every task finished — clean sweep!",
+        subtitleColor = colors.textPrimary.copy(alpha = 0.84f),
         rewardHeadline = "+${event.bonusXp} XP Clear Bonus",
         rewardDetail = if (event.totalXpEarned > event.bonusXp) {
             "+${event.totalXpEarned} total XP awarded"
         } else {
             null
         },
-        accentColor = colors.semanticMastery,
-        secondaryColor = colors.accentPrimaryGlow,
-        rewardColor = colors.semanticMastery,
+        rewardPillBg = colors.bgCanvas.copy(alpha = 0.34f),
+        rewardPillBorder = colors.semanticMastery.copy(alpha = 0.45f),
+        rewardHeadlineColor = colors.semanticMastery,
+        emblemStrokeColor = colors.semanticMastery,
+        emblemAccentColor = colors.semanticMastery,
+        burstPrimaryColor = colors.semanticMastery,
+        burstSecondaryColor = colors.accentPrimaryGlow,
+        burstTertiaryColor = colors.textPrimary,
+        primaryCtaLabel = "Nice!",
     )
 
     is CelebrationEvent.WeeklyChest -> when (val reward = event.reward) {
         is WeeklyChestReward.XpReward -> CelebrationPresentation(
+            canvasColor = colors.celebrationLavender,
+            ambientGlowColor = colors.accentPrimaryGlow.copy(alpha = 0.34f),
             categoryBadge = "WEEKLY CHEST",
-            title = "Chest Opened!",
+            badgeContainerColor = colors.bgCanvas.copy(alpha = 0.16f),
+            badgeBorderColor = colors.bgCanvas.copy(alpha = 0.24f),
+            badgeTextColor = colors.bgCanvas,
+            headlineLead = "Weekly Chest",
+            headlineLeadColor = colors.bgCanvas,
+            headlineHighlight = "Opened!",
             subtitle = "All 3 weekly quests completed",
+            subtitleColor = colors.bgCanvas.copy(alpha = 0.82f),
             rewardHeadline = "+${if (event.xpApplied > 0L) event.xpApplied else reward.xp.toLong()} XP",
             rewardDetail = "Bonus Rank XP added to your profile",
-            accentColor = colors.semanticXp,
-            secondaryColor = colors.accentPrimaryGlow,
-            rewardColor = colors.semanticXp,
+            rewardPillBg = colors.bgCanvas.copy(alpha = 0.26f),
+            rewardPillBorder = colors.bgCanvas.copy(alpha = 0.34f),
+            rewardHeadlineColor = colors.textPrimary,
+            emblemStrokeColor = colors.textPrimary,
+            emblemAccentColor = colors.semanticXp,
+            burstPrimaryColor = colors.textPrimary,
+            burstSecondaryColor = colors.accentPrimaryGlow,
+            burstTertiaryColor = colors.bgCanvas.copy(alpha = 0.55f),
+            primaryCtaLabel = "Nice!",
         )
 
         is WeeklyChestReward.MainFreezeReward -> CelebrationPresentation(
+            canvasColor = colors.celebrationLavender,
+            ambientGlowColor = colors.accentPrimaryGlow.copy(alpha = 0.34f),
             categoryBadge = "WEEKLY CHEST",
-            title = "Chest Opened!",
-            subtitle = "Streak protection secured for the week ahead",
+            badgeContainerColor = colors.bgCanvas.copy(alpha = 0.16f),
+            badgeBorderColor = colors.bgCanvas.copy(alpha = 0.24f),
+            badgeTextColor = colors.bgCanvas,
+            headlineLead = "Streak Freeze",
+            headlineLeadColor = colors.bgCanvas,
+            headlineHighlight = "Secured!",
+            subtitle = "Streak protection saved for the week ahead",
+            subtitleColor = colors.bgCanvas.copy(alpha = 0.82f),
             rewardHeadline = "+${reward.freezesAdded} Main Freeze",
             rewardDetail = "Stored in your Main Freeze Wallet",
-            accentColor = colors.accentPrimary,
-            secondaryColor = colors.semanticXp,
-            rewardColor = colors.accentPrimaryGlow,
+            rewardPillBg = colors.bgCanvas.copy(alpha = 0.26f),
+            rewardPillBorder = colors.bgCanvas.copy(alpha = 0.34f),
+            rewardHeadlineColor = colors.textPrimary,
+            emblemStrokeColor = colors.textPrimary,
+            emblemAccentColor = colors.accentPrimaryGlow,
+            burstPrimaryColor = colors.textPrimary,
+            burstSecondaryColor = colors.accentPrimaryGlow,
+            burstTertiaryColor = colors.bgCanvas.copy(alpha = 0.55f),
+            primaryCtaLabel = "Nice!",
         )
 
         is WeeklyChestReward.XpBoosterOverflowReward -> CelebrationPresentation(
+            canvasColor = colors.celebrationLavender,
+            ambientGlowColor = colors.accentPrimaryGlow.copy(alpha = 0.38f),
             categoryBadge = "FREEZE OVERFLOW BONUS",
-            title = "2x XP Booster!",
+            badgeContainerColor = colors.bgCanvas.copy(alpha = 0.16f),
+            badgeBorderColor = colors.bgCanvas.copy(alpha = 0.24f),
+            badgeTextColor = colors.bgCanvas,
+            headlineLead = "2x XP Booster",
+            headlineLeadColor = colors.bgCanvas,
+            headlineHighlight = "Activated!",
             subtitle = "Main Freeze Wallet is full (3/3), so your freeze converted into double XP",
+            subtitleColor = colors.bgCanvas.copy(alpha = 0.82f),
             rewardHeadline = "${reward.durationHours}h 2x XP Active",
             rewardDetail = "All eligible XP doubled for the next ${reward.durationHours} hours",
-            accentColor = colors.accentPrimaryGlow,
-            secondaryColor = colors.semanticXp,
-            rewardColor = colors.accentPrimaryGlow,
+            rewardPillBg = colors.bgCanvas.copy(alpha = 0.26f),
+            rewardPillBorder = colors.bgCanvas.copy(alpha = 0.34f),
+            rewardHeadlineColor = colors.textPrimary,
+            emblemStrokeColor = colors.textPrimary,
+            emblemAccentColor = colors.accentPrimaryGlow,
+            burstPrimaryColor = colors.textPrimary,
+            burstSecondaryColor = colors.accentPrimaryGlow,
+            burstTertiaryColor = colors.bgCanvas.copy(alpha = 0.55f),
+            primaryCtaLabel = "Nice!",
         )
     }
 }
@@ -374,16 +562,16 @@ private fun CelebrationBurstCanvas(
     progress: Float,
     primaryColor: Color,
     secondaryColor: Color,
+    tertiaryColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val white = SparkTheme.colors.textPrimary
     Canvas(modifier = modifier) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val maxRadius = size.minDimension * 0.48f
 
-        // Expanding glow ring
+        // Expanding ring ripple
         val ringAlpha = (1f - progress).coerceIn(0f, 1f) * 0.55f
-        val ringRadius = maxRadius * (0.32f + 0.68f * progress)
+        val ringRadius = maxRadius * (0.34f + 0.66f * progress)
         if (ringAlpha > 0.01f) {
             drawCircle(
                 color = primaryColor.copy(alpha = ringAlpha),
@@ -393,7 +581,7 @@ private fun CelebrationBurstCanvas(
             )
         }
 
-        // 14 radial sparkles in approved Midnight Ink accents (zero orange)
+        // 14 radial sparkles in approved Midnight Ink / Lavender / Emerald accents (zero orange)
         val particleCount = 14
         val particleAlpha = (1f - (progress * 1.15f - 0.15f).coerceIn(0f, 1f))
         if (particleAlpha > 0.01f) {
@@ -401,13 +589,13 @@ private fun CelebrationBurstCanvas(
                 val angle = (i.toDouble() / particleCount.toDouble()) * (2.0 * PI) - PI / 2.0
                 val isMajor = i % 2 == 0
                 val distFactor = if (isMajor) 0.94f else 0.72f
-                val radius = maxRadius * (0.28f + distFactor * 0.72f * progress)
+                val radius = maxRadius * (0.30f + distFactor * 0.70f * progress)
                 val px = center.x + (cos(angle) * radius).toFloat()
                 val py = center.y + (sin(angle) * radius).toFloat()
                 val particleColor = when (i % 3) {
                     0 -> primaryColor
                     1 -> secondaryColor
-                    else -> white
+                    else -> tertiaryColor
                 }
                 val dotRadius = if (isMajor) 4.dp.toPx() else 2.6.dp.toPx()
                 drawCircle(
@@ -423,13 +611,14 @@ private fun CelebrationBurstCanvas(
 @Composable
 private fun CelebrationHeroEmblem(
     event: CelebrationEvent,
-    accentColor: Color,
-    secondaryColor: Color,
+    strokeColor: Color,
+    innerAccentColor: Color,
     size: Dp,
+    modifier: Modifier = Modifier,
 ) {
     val colors = SparkTheme.colors
     Box(
-        modifier = Modifier.size(size),
+        modifier = modifier.size(size),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -439,7 +628,7 @@ private fun CelebrationHeroEmblem(
             val cy = h / 2f
             val radius = minOf(w, h) * 0.45f
 
-            // Pointy-top hexagon backdrop
+            // High-contrast Midnight Ink pointy-top hexagon badge
             val hexPath = Path().apply {
                 for (i in 0 until 6) {
                     val angle = (PI / 3.0) * i - PI / 2.0
@@ -449,14 +638,14 @@ private fun CelebrationHeroEmblem(
                 }
                 close()
             }
-            drawPath(path = hexPath, color = colors.surfaceFeatured)
+            drawPath(path = hexPath, color = colors.bgCanvas)
             drawPath(
                 path = hexPath,
-                color = accentColor.copy(alpha = 0.24f),
+                color = innerAccentColor.copy(alpha = 0.16f),
             )
             drawPath(
                 path = hexPath,
-                color = accentColor,
+                color = strokeColor,
                 style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round),
             )
 
@@ -494,7 +683,7 @@ private fun CelebrationHeroEmblem(
                     } else {
                         // Crisp chest silhouette
                         drawRoundRect(
-                            color = secondaryColor.copy(alpha = 0.35f),
+                            color = innerAccentColor.copy(alpha = 0.32f),
                             topLeft = Offset(w * 0.28f, h * 0.36f),
                             size = Size(w * 0.44f, h * 0.30f),
                             cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
@@ -513,7 +702,7 @@ private fun CelebrationHeroEmblem(
                             strokeWidth = 2.4.dp.toPx(),
                         )
                         drawCircle(
-                            color = accentColor,
+                            color = innerAccentColor,
                             radius = 4.dp.toPx(),
                             center = Offset(cx, h * 0.50f),
                         )
@@ -530,7 +719,7 @@ private fun CelebrationHeroEmblem(
             is CelebrationEvent.RankUp -> {
                 BasicText(
                     text = "${event.newRank}",
-                    style = SparkTheme.typography.displayLarge.copy(
+                    style = SparkTheme.typography.displayLarge.tabular().copy(
                         fontFamily = FontDisplay,
                         fontSize = 36.sp,
                         lineHeight = 40.sp,
@@ -542,7 +731,7 @@ private fun CelebrationHeroEmblem(
             is CelebrationEvent.AchievementLevelUp -> {
                 BasicText(
                     text = "L${event.newLevel}",
-                    style = SparkTheme.typography.displayLarge.copy(
+                    style = SparkTheme.typography.displayLarge.tabular().copy(
                         fontFamily = FontDisplay,
                         fontSize = 30.sp,
                         lineHeight = 34.sp,

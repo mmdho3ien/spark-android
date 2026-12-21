@@ -35,8 +35,12 @@ enum class TactileCardVariant {
 }
 
 /**
- * Signature Spark 3D tactile card built strictly on Compose Foundation.
- * Features a solid 4dp hard-edge bottom lip that physically collapses to 1dp on press.
+ * Signature Spark tactile card built strictly on Compose Foundation.
+ *
+ * - Interactive (`onClick != null`): renders with a solid 4dp hard-edge bottom lip that physically
+ *   depresses by 3dp on press with 90ms impulse spring physics and haptic feedback.
+ * - Static (`onClick == null`): renders as a clean flat bordered surface with no bottom lip and no
+ *   fake press affordance, preventing visual noise and card fatigue on passive display blocks.
  */
 @Composable
 fun TactileCard(
@@ -47,7 +51,11 @@ fun TactileCard(
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues? = null,
     containerColor: Color = SparkTheme.colors.surfaceTactile,
-    borderColor: Color = if (selected) SparkTheme.colors.accentPrimary else SparkTheme.colors.borderTactile,
+    borderColor: Color = when {
+        selected -> SparkTheme.colors.accentPrimary
+        onClick != null -> SparkTheme.colors.borderTactile
+        else -> SparkTheme.colors.borderSubtle
+    },
     lipColor: Color = if (selected) SparkTheme.colors.accentPrimaryDark else SparkTheme.colors.borderTactile,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -71,22 +79,40 @@ fun TactileCard(
         )
     }
 
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed = rememberTactilePressedState(
-        interactionSource = interactionSource,
-        enabled = onClick != null && enabled,
-    )
-
-    val pressOffset by animateDpAsState(
-        targetValue = if (onClick != null && enabled && isPressed) spacing.tactilePressDepth else spacing.tactilePressDepth * 0f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 700f),
-        label = "tactileCardPressOffset",
-    )
-
     val animatedBorderColor by animateColorAsState(
         targetValue = borderColor,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
         label = "tactileCardBorderColor",
+    )
+
+    val shape = RoundedCornerShape(cornerRadius)
+
+    if (onClick == null) {
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(containerColor)
+                .border(
+                    width = spacing.tactileBorderWidth,
+                    color = animatedBorderColor,
+                    shape = shape,
+                )
+                .padding(resolvedPadding),
+            content = content,
+        )
+        return
+    }
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed = rememberTactilePressedState(
+        interactionSource = interactionSource,
+        enabled = enabled,
+    )
+
+    val pressOffset by animateDpAsState(
+        targetValue = if (enabled && isPressed) spacing.tactilePressDepth else spacing.tactilePressDepth * 0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 700f),
+        label = "tactileCardPressOffset",
     )
 
     val animatedLipColor by animateColorAsState(
@@ -95,27 +121,20 @@ fun TactileCard(
         label = "tactileCardLipColor",
     )
 
-    val shape = RoundedCornerShape(cornerRadius)
     val lipHeight = spacing.tactileLipHeight
-
-    val clickableModifier = if (onClick != null) {
-        Modifier.clickable(
-            interactionSource = interactionSource,
-            indication = null,
-            enabled = enabled,
-            role = Role.Button,
-            onClick = {
-                feedback.performLightClick(view)
-                onClick()
-            },
-        )
-    } else {
-        Modifier
-    }
 
     Box(
         modifier = modifier
-            .then(clickableModifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = {
+                    feedback.performLightClick(view)
+                    onClick()
+                },
+            )
             .drawBehind {
                 val lipPx = lipHeight.toPx()
                 val radiusPx = cornerRadius.toPx()

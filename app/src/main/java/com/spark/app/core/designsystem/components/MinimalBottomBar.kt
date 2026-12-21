@@ -83,6 +83,7 @@ fun MinimalBottomBar(
                     selected = isSelected,
                     activeColor = colors.textPrimary,
                     inactiveColor = colors.navIconInactive,
+                    canvasColor = colors.bgCanvas,
                     onClick = {
                         feedback.performLightClick(view)
                         if (!isSelected) {
@@ -104,6 +105,7 @@ private fun BottomBarIconItem(
     selected: Boolean,
     activeColor: Color,
     inactiveColor: Color,
+    canvasColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -153,8 +155,8 @@ private fun BottomBarIconItem(
                 },
         ) {
             when (tab) {
-                SparkNavTab.Today -> drawTodayIcon(color = iconColor, filled = selected)
-                SparkNavTab.Study -> drawStudyIcon(color = iconColor, filled = selected)
+                SparkNavTab.Today -> drawTodayIcon(color = iconColor, canvasColor = canvasColor, filled = selected)
+                SparkNavTab.Study -> drawStudyIcon(color = iconColor, canvasColor = canvasColor, filled = selected)
                 SparkNavTab.Projects -> drawProjectsIcon(color = iconColor, filled = selected)
                 SparkNavTab.Progress -> drawProgressIcon(color = iconColor, filled = selected)
             }
@@ -162,7 +164,7 @@ private fun BottomBarIconItem(
     }
 }
 
-private fun DrawScope.drawTodayIcon(color: Color, filled: Boolean) {
+private fun DrawScope.drawTodayIcon(color: Color, canvasColor: Color, filled: Boolean) {
     val w = size.width
     val h = size.height
     val strokeWidth = 2.dp.toPx()
@@ -183,7 +185,7 @@ private fun DrawScope.drawTodayIcon(color: Color, filled: Boolean) {
         drawPath(path = housePath, color = color, style = Fill)
         // Subtle door cutout in Midnight Ink canvas color for crisp geometry
         drawRoundRect(
-            color = Color(0xFF0B0B14),
+            color = canvasColor,
             topLeft = Offset(w * 0.41f, h * 0.59f),
             size = Size(w * 0.18f, h * 0.30f),
             cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
@@ -200,7 +202,7 @@ private fun DrawScope.drawTodayIcon(color: Color, filled: Boolean) {
     }
 }
 
-private fun DrawScope.drawStudyIcon(color: Color, filled: Boolean) {
+private fun DrawScope.drawStudyIcon(color: Color, canvasColor: Color, filled: Boolean) {
     val w = size.width
     val h = size.height
     val strokeWidth = 2.dp.toPx()
@@ -228,7 +230,7 @@ private fun DrawScope.drawStudyIcon(color: Color, filled: Boolean) {
         drawPath(path = leftPage, color = color, style = Fill)
         drawPath(path = rightPage, color = color, style = Fill)
         drawLine(
-            color = Color(0xFF0B0B14),
+            color = canvasColor,
             start = Offset(w * 0.50f, h * 0.24f),
             end = Offset(w * 0.50f, h * 0.85f),
             strokeWidth = 1.8.dp.toPx(),

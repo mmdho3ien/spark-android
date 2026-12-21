@@ -31,4 +31,5 @@ data class SparkRadii(
     val compactCard: Dp = 18.dp,
     val pill: Dp = 999.dp,
     val badge: Dp = 12.dp,
+    val sheetTop: Dp = 28.dp,
 )

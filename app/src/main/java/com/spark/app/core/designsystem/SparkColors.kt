@@ -28,12 +28,18 @@ data class SparkColors(
     val semanticXp: Color = Color(0xFF5EA4FF),
     val semanticMastery: Color = Color(0xFF2CE59B),
     val semanticDanger: Color = Color(0xFFFF5C7A),
+    val semanticDangerLip: Color = Color(0xFFB8324F),
 
-    // Text Hierarchy
+    // Full-Bleed Celebration Canvases (Strictly Zero Orange)
+    val celebrationLavender: Color = Color(0xFF8A66FF),
+    val celebrationDeepLavender: Color = Color(0xFF4F34B8),
+
+    // Text Hierarchy & Neutral Accents
     val textPrimary: Color = Color(0xFFF5F6FA),
     val textSecondary: Color = Color(0xFF9B9EB5),
     val textMuted: Color = Color(0xFF5D6078),
     val navIconInactive: Color = Color(0xFF4A4D63),
+    val rankSilver: Color = Color(0xFFDCE0EE),
 
     // Subject & Project Palette (Pastel-Vivid)
     val subjectBlue: Color = Color(0xFF73B3FF),

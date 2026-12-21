@@ -141,7 +141,7 @@ fun <T> SparkSegmentedPillSelector(
 
 /**
  * Reusable spacious Midnight Ink text input built strictly on Compose Foundation [BasicTextField].
- * 56dp height, soft #1B1C2B surface, 16dp radius, and 17sp typography with subtle focus accent.
+ * 56dp height, soft #1B1C2B surface, 18dp compactCard radius, and 17sp typography with subtle focus accent.
  */
 @Composable
 fun SparkDarkTextField(
@@ -153,7 +153,7 @@ fun SparkDarkTextField(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(SparkTheme.radii.compactCard)
     var isFocused by remember { mutableStateOf(false) }
 
     val borderColor by animateColorAsState(

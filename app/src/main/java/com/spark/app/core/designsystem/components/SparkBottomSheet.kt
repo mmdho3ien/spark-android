@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -71,6 +73,7 @@ internal class SparkSheetEntry(
     title: String,
     onDismiss: () -> Unit,
     onCloseClick: () -> Unit,
+    showCloseButton: Boolean,
     modifier: Modifier,
     maxHeightFraction: Float,
     bodySpacing: Dp,
@@ -81,6 +84,7 @@ internal class SparkSheetEntry(
     var title by mutableStateOf(title)
     var onDismiss by mutableStateOf(onDismiss)
     var onCloseClick by mutableStateOf(onCloseClick)
+    var showCloseButton by mutableStateOf(showCloseButton)
     var modifier by mutableStateOf(modifier)
     var maxHeightFraction by androidx.compose.runtime.mutableFloatStateOf(maxHeightFraction)
     var bodySpacing by mutableStateOf(bodySpacing)
@@ -137,6 +141,7 @@ fun SparkSheetOverlayHost(
  * Renders inside the root [SparkSheetOverlayHost] in-window overlay above [MinimalBottomBar]
  * with `BackHandler`, smooth `fadeIn`/`slideInVertically` animation,
  * `WindowInsets.navigationBars.union(WindowInsets.ime)` + `24.dp` extra bottom clearance,
+ * consistent `20.dp` horizontal padding matching the screen grid, `16.dp` default body spacing,
  * and an `85%` viewport height cap with independently scrollable body and pinned footer CTA.
  */
 @Composable
@@ -145,8 +150,9 @@ fun SparkBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onCloseClick: () -> Unit = onDismiss,
+    showCloseButton: Boolean = true,
     maxHeightFraction: Float = 0.85f,
-    bodySpacing: Dp = 20.dp,
+    bodySpacing: Dp = 16.dp,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -159,6 +165,7 @@ fun SparkBottomSheet(
             title = title,
             onDismiss = onDismiss,
             onCloseClick = onCloseClick,
+            showCloseButton = showCloseButton,
             modifier = modifier,
             maxHeightFraction = maxHeightFraction,
             bodySpacing = bodySpacing,
@@ -172,6 +179,7 @@ fun SparkBottomSheet(
         entry.title = title
         entry.onDismiss = onDismiss
         entry.onCloseClick = onCloseClick
+        entry.showCloseButton = showCloseButton
         entry.modifier = modifier
         entry.maxHeightFraction = maxHeightFraction
         entry.bodySpacing = bodySpacing
@@ -285,11 +293,12 @@ private fun SparkBottomSheetCard(
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
+    val spacing = SparkTheme.spacing
     val radii = SparkTheme.radii
     val feedback = SparkTheme.feedback
     val view = LocalView.current
 
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val sheetShape = RoundedCornerShape(topStart = radii.sheetTop, topEnd = radii.sheetTop)
 
     Column(
         modifier = modifier
@@ -298,7 +307,7 @@ private fun SparkBottomSheetCard(
             .heightIn(max = maxSheetHeight)
             .clip(sheetShape)
             .background(colors.surfaceTactile)
-            .border(width = 1.5.dp, color = colors.borderTactile, shape = sheetShape)
+            .border(width = spacing.tactileBorderWidth, color = colors.borderTactile, shape = sheetShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -306,13 +315,13 @@ private fun SparkBottomSheetCard(
             )
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
             .padding(
-                start = 24.dp,
-                end = 24.dp,
+                start = spacing.screenHorizontal,
+                end = spacing.screenHorizontal,
                 top = 12.dp,
                 bottom = 24.dp,
             ),
     ) {
-        // Drag handle
+        // Slim drag handle
         Box(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -321,11 +330,13 @@ private fun SparkBottomSheetCard(
                 .background(colors.borderTactile),
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Centered DisplayMedium title with subtle top-right × button
+        // Centered DisplayMedium title with optional 44dp touch-target close button
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp),
         ) {
             BasicText(
                 text = entry.title,
@@ -337,26 +348,40 @@ private fun SparkBottomSheetCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(horizontal = 44.dp),
+                    .padding(horizontal = if (entry.showCloseButton) 48.dp else 8.dp),
             )
 
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceElevated)
-                    .clickable(role = Role.Button) {
-                        feedback.performLightClick(view)
-                        entry.onCloseClick()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                SheetCloseIcon(tint = colors.textSecondary, size = 14.dp)
+            if (entry.showCloseButton) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .semantics { contentDescription = "Close" }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                        ) {
+                            feedback.performLightClick(view)
+                            entry.onCloseClick()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceElevated),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SheetCloseIcon(tint = colors.textSecondary, size = 14.dp)
+                    }
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
         // Independently scrollable body
         Column(
@@ -372,7 +397,7 @@ private fun SparkBottomSheetCard(
         // Pinned footer CTA with guaranteed 24.dp clearance above navigationBars/IME insets
         val footerContent = entry.footer
         if (footerContent != null) {
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
