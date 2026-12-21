@@ -11,6 +11,7 @@ import com.spark.app.data.auth.UserSessionInitializer
 import com.spark.app.domain.engine.GamificationProgressTracker
 import com.spark.app.domain.model.UserProfile
 import com.spark.app.domain.repository.UserProfileRepository
+import com.spark.app.widget.WidgetStateUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +48,7 @@ class AppSessionViewModel @Inject constructor(
     private val userSessionInitializer: UserSessionInitializer,
     private val celebrationDispatcher: CelebrationDispatcher,
     private val gamificationTracker: GamificationProgressTracker,
+    private val widgetStateUpdater: WidgetStateUpdater,
 ) : ViewModel() {
 
     private data class InitStatus(
@@ -122,6 +124,7 @@ class AppSessionViewModel @Inject constructor(
         viewModelScope.launch {
             celebrationDispatcher.clear()
             gamificationTracker.clearSessionDeduplication()
+            widgetStateUpdater.resetToDefault()
             authManager.signOut()
         }
     }

@@ -1,9 +1,15 @@
 package com.spark.app.data.auth
 
+import com.spark.app.core.time.ClockProvider
 import com.spark.app.domain.engine.DayRolloverPlan
+import com.spark.app.domain.model.DailyLog
+import com.spark.app.domain.model.StreakState
 import com.spark.app.domain.model.UserProfile
+import com.spark.app.domain.repository.DailyLogRepository
 import com.spark.app.domain.repository.DayRolloverExecutor
 import com.spark.app.domain.repository.UserProfileRepository
+import com.spark.app.widget.RecordedWidgetPush
+import com.spark.app.widget.RecordingWidgetStateUpdater
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -12,14 +18,31 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 
 class UserSessionInitializerTest {
+
+    private val today = LocalDate.of(2026, 12, 20)
+
+    private fun createInitializer(
+        repo: FakeUserProfileRepository,
+        rollover: FakeDayRolloverExecutor,
+        dailyLogRepo: FakeSessionDailyLogRepository = FakeSessionDailyLogRepository(),
+        widgetUpdater: RecordingWidgetStateUpdater = RecordingWidgetStateUpdater(),
+    ): UserSessionInitializer = UserSessionInitializer(
+        userProfileRepository = repo,
+        dailyLogRepository = dailyLogRepo,
+        dayRolloverExecutor = rollover,
+        clockProvider = FakeSessionClockProvider(today),
+        widgetStateUpdater = widgetUpdater,
+    )
 
     @Test
     fun `provisions initial profile and executes rollover for new user`() = runTest {
         val repo = FakeUserProfileRepository()
         val rollover = FakeDayRolloverExecutor()
-        val initializer = UserSessionInitializer(repo, rollover)
+        val widgetUpdater = RecordingWidgetStateUpdater()
+        val initializer = createInitializer(repo, rollover, widgetUpdater = widgetUpdater)
 
         val authUser = AuthUser(
             uid = "uid-new",
@@ -38,13 +61,17 @@ class UserSessionInitializerTest {
         assertEquals(0L, saved?.xp)
         assertEquals(1, saved?.rank)
         assertEquals(listOf("uid-new"), rollover.executedUids)
+        assertEquals(
+            listOf(RecordedWidgetPush(currentStreak = 0, streakState = StreakState.NONE)),
+            widgetUpdater.pushes,
+        )
     }
 
     @Test
     fun `uses email prefix when displayName is blank`() = runTest {
         val repo = FakeUserProfileRepository()
         val rollover = FakeDayRolloverExecutor()
-        val initializer = UserSessionInitializer(repo, rollover)
+        val initializer = createInitializer(repo, rollover)
 
         initializer.ensureInitialized(
             AuthUser(
@@ -61,7 +88,7 @@ class UserSessionInitializerTest {
     fun `falls back to default displayName when name and email are absent`() = runTest {
         val repo = FakeUserProfileRepository()
         val rollover = FakeDayRolloverExecutor()
-        val initializer = UserSessionInitializer(repo, rollover)
+        val initializer = createInitializer(repo, rollover)
 
         initializer.ensureInitialized(
             AuthUser(
@@ -78,7 +105,7 @@ class UserSessionInitializerTest {
     }
 
     @Test
-    fun `preserves existing profile and still runs rollover for returning user`() = runTest {
+    fun `preserves existing profile, runs rollover, and pushes post-rollover state to widget`() = runTest {
         val existing = UserProfile(
             uid = "uid-returning",
             displayName = "Existing Name",
@@ -88,8 +115,23 @@ class UserSessionInitializerTest {
             lastRolloverDate = LocalDate.of(2026, 12, 19),
         )
         val repo = FakeUserProfileRepository(initial = mapOf(existing.uid to existing))
-        val rollover = FakeDayRolloverExecutor()
-        val initializer = UserSessionInitializer(repo, rollover)
+        val dailyLogRepo = FakeSessionDailyLogRepository(
+            initial = mapOf(today to DailyLog(date = today, streakState = StreakState.SPARK)),
+        )
+        val rollover = FakeDayRolloverExecutor(
+            planToReturn = DayRolloverPlan(
+                didRollover = true,
+                daysProcessed = 1,
+                updatedProfile = existing.copy(currentStreak = 7, lastRolloverDate = today),
+            ),
+        )
+        val widgetUpdater = RecordingWidgetStateUpdater()
+        val initializer = createInitializer(
+            repo = repo,
+            rollover = rollover,
+            dailyLogRepo = dailyLogRepo,
+            widgetUpdater = widgetUpdater,
+        )
 
         initializer.ensureInitialized(
             AuthUser(
@@ -102,6 +144,10 @@ class UserSessionInitializerTest {
         assertEquals(0, repo.upsertCount)
         assertEquals(existing, repo.getProfile("uid-returning"))
         assertEquals(listOf("uid-returning"), rollover.executedUids)
+        assertEquals(
+            listOf(RecordedWidgetPush(currentStreak = 7, streakState = StreakState.SPARK)),
+            widgetUpdater.pushes,
+        )
     }
 }
 
@@ -125,11 +171,37 @@ internal class FakeUserProfileRepository(
     }
 }
 
-internal class FakeDayRolloverExecutor : DayRolloverExecutor {
+internal class FakeSessionDailyLogRepository(
+    initial: Map<LocalDate, DailyLog> = emptyMap(),
+) : DailyLogRepository {
+    private val logs = MutableStateFlow(initial)
+
+    override fun observeDailyLog(uid: String, date: LocalDate): Flow<DailyLog?> =
+        logs.map { it[date] }
+
+    override fun observeDailyLogs(uid: String, fromDate: LocalDate, toDate: LocalDate): Flow<List<DailyLog>> =
+        logs.map { map -> map.values.filter { !it.date.isBefore(fromDate) && !it.date.isAfter(toDate) } }
+
+    override suspend fun upsertDailyLog(uid: String, log: DailyLog) {
+        logs.value = logs.value + (log.date to log)
+    }
+}
+
+internal class FakeSessionClockProvider(
+    private val date: LocalDate = LocalDate.of(2026, 12, 20),
+) : ClockProvider {
+    override fun today(): LocalDate = date
+    override fun nowEpochMs(): Long = 1_766_221_200_000L
+    override fun currentZoneId(): ZoneId = ZoneId.of("UTC")
+}
+
+internal class FakeDayRolloverExecutor(
+    private val planToReturn: DayRolloverPlan? = null,
+) : DayRolloverExecutor {
     val executedUids = mutableListOf<String>()
 
     override suspend fun executeIfNeeded(uid: String): DayRolloverPlan? {
         executedUids += uid
-        return null
+        return planToReturn
     }
 }

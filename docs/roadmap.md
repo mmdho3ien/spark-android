@@ -128,7 +128,7 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
   - Build `SparkGlanceWidget` rendering `SparkMascot` mood artwork, current streak count, and subtle status subtitle on `#0B0B14` rounded container.
   - Ensure **zero quick-complete buttons**; tapping anywhere launches `MainActivity` to `Today`.
   - **Done when:** Widget adds cleanly to Android home screen and renders crisp dark UI.
-- [ ] **T7.2 — Real-Time Push & Scheduled Anchor Updates**
+- [x] **T7.2 — Real-Time Push & Scheduled Anchor Updates**
   - Connect `WidgetStateUpdater` to Today task completion and Study Timer completion for instant widget refresh.
   - Implement `WidgetMoodSchedulerWorker` (`WorkManager`) updating mood states at `12:00`, `17:00`, `21:00`, and `00:00`.
   - **Done when:** Widget automatically shifts through Morning → Midday → Evening → Night urgency states and calms immediately upon hitting `Spark` or `Blaze`.

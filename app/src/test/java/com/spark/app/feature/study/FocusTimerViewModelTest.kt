@@ -62,6 +62,7 @@ class FocusTimerViewModelTest {
     private lateinit var profileRepo: FakeFocusUserProfileRepository
     private lateinit var clock: FakeFocusClockProvider
     private lateinit var feedback: RecordingFeedbackController
+    private lateinit var widgetUpdater: com.spark.app.widget.RecordingWidgetStateUpdater
 
     @Before
     fun setUp() {
@@ -80,6 +81,7 @@ class FocusTimerViewModelTest {
             epochMs = 1_700_000_000_000L,
         )
         feedback = RecordingFeedbackController()
+        widgetUpdater = com.spark.app.widget.RecordingWidgetStateUpdater()
     }
 
     @After
@@ -98,6 +100,7 @@ class FocusTimerViewModelTest {
         xpRankEngine = XpRankEngine(),
         feedbackController = feedback,
         gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
+        widgetStateUpdater = widgetUpdater,
     )
 
     @Test
@@ -329,6 +332,10 @@ class FocusTimerViewModelTest {
                 assertEquals(4, savedProfile.currentStreak)
                 assertEquals(1, savedProfile.consecutiveBlazeDays)
                 assertEquals(214L, savedProfile.xp) // 100 + 114
+                assertEquals(
+                    listOf(com.spark.app.widget.RecordedWidgetPush(currentStreak = 4, streakState = StreakState.BLAZE)),
+                    widgetUpdater.pushes,
+                )
             } finally {
                 vm.discardSession()
                 job.cancel()

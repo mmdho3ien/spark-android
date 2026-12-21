@@ -4,8 +4,11 @@ import android.content.Context
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
 import com.spark.app.data.auth.FakeDayRolloverExecutor
+import com.spark.app.data.auth.FakeSessionClockProvider
+import com.spark.app.data.auth.FakeSessionDailyLogRepository
 import com.spark.app.data.auth.FakeUserProfileRepository
 import com.spark.app.data.auth.UserSessionInitializer
+import com.spark.app.widget.RecordingWidgetStateUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -42,12 +45,20 @@ class AppSessionViewModelTest {
         val authManager = FakeAuthManager(initialUser = null)
         val repo = FakeUserProfileRepository()
         val rollover = FakeDayRolloverExecutor()
+        val widgetUpdater = RecordingWidgetStateUpdater()
         val viewModel = AppSessionViewModel(
             authManager = authManager,
             userProfileRepository = repo,
-            userSessionInitializer = UserSessionInitializer(repo, rollover),
+            userSessionInitializer = UserSessionInitializer(
+                userProfileRepository = repo,
+                dailyLogRepository = FakeSessionDailyLogRepository(),
+                dayRolloverExecutor = rollover,
+                clockProvider = FakeSessionClockProvider(),
+                widgetStateUpdater = widgetUpdater,
+            ),
             celebrationDispatcher = com.spark.app.core.celebration.NoOpCelebrationDispatcher,
             gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
+            widgetStateUpdater = widgetUpdater,
         )
 
         val collectJob = launch { viewModel.sessionState.collect {} }
@@ -55,11 +66,12 @@ class AppSessionViewModelTest {
 
         assertEquals(AppSessionState.SignedOut, viewModel.sessionState.value)
         assertTrue(rollover.executedUids.isEmpty())
+        assertTrue(widgetUpdater.pushes.isEmpty())
         collectJob.cancel()
     }
 
     @Test
-    fun `initializes profile, runs rollover, and handles signOut`() = runTest(testDispatcher) {
+    fun `initializes profile, runs rollover, pushes widget state, and resets widget on signOut`() = runTest(testDispatcher) {
         val user = AuthUser(
             uid = "uid-1",
             displayName = "Spark Tester",
@@ -68,12 +80,20 @@ class AppSessionViewModelTest {
         val authManager = FakeAuthManager(initialUser = user)
         val repo = FakeUserProfileRepository()
         val rollover = FakeDayRolloverExecutor()
+        val widgetUpdater = RecordingWidgetStateUpdater()
         val viewModel = AppSessionViewModel(
             authManager = authManager,
             userProfileRepository = repo,
-            userSessionInitializer = UserSessionInitializer(repo, rollover),
+            userSessionInitializer = UserSessionInitializer(
+                userProfileRepository = repo,
+                dailyLogRepository = FakeSessionDailyLogRepository(),
+                dayRolloverExecutor = rollover,
+                clockProvider = FakeSessionClockProvider(),
+                widgetStateUpdater = widgetUpdater,
+            ),
             celebrationDispatcher = com.spark.app.core.celebration.NoOpCelebrationDispatcher,
             gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
+            widgetStateUpdater = widgetUpdater,
         )
 
         val collectJob = launch { viewModel.sessionState.collect {} }
@@ -84,11 +104,13 @@ class AppSessionViewModelTest {
         assertEquals("Spark Tester", signedIn.profile?.displayName)
         assertEquals(false, signedIn.isInitializing)
         assertEquals(listOf("uid-1"), rollover.executedUids)
+        assertEquals(1, widgetUpdater.pushes.size)
 
         viewModel.signOut()
         advanceUntilIdle()
 
         assertEquals(1, authManager.signOutCount)
+        assertEquals(1, widgetUpdater.resetCount)
         assertEquals(AppSessionState.SignedOut, viewModel.sessionState.value)
         collectJob.cancel()
     }

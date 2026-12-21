@@ -26,6 +26,7 @@ import com.spark.app.domain.repository.DailyLogRepository
 import com.spark.app.domain.repository.StudyRepository
 import com.spark.app.domain.repository.TodayTaskRepository
 import com.spark.app.domain.repository.UserProfileRepository
+import com.spark.app.widget.WidgetStateUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -64,6 +65,7 @@ class FocusTimerViewModel @Inject constructor(
     private val xpRankEngine: XpRankEngine,
     private val feedbackController: FeedbackController,
     private val gamificationTracker: GamificationProgressTracker,
+    private val widgetStateUpdater: WidgetStateUpdater,
 ) : ViewModel() {
 
     private data class FocusSessionData(
@@ -504,6 +506,11 @@ class FocusTimerViewModel @Inject constructor(
             studyRepository.logStudySession(uid, studySession)
             dailyLogRepository.upsertDailyLog(uid, updatedLog)
             userProfileRepository.upsertProfile(uid, workingProfile)
+
+            widgetStateUpdater.updateLiveState(
+                currentStreak = workingProfile.currentStreak,
+                streakState = effectiveState,
+            )
 
             gamificationTracker.recordProgress(
                 GamificationAction(

@@ -126,6 +126,7 @@ class ProjectsViewModelTest {
         taskSyncDelegate = syncDelegate,
         feedbackController = NoOpFeedbackController,
         gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
+        widgetStateUpdater = com.spark.app.widget.NoOpWidgetStateUpdater,
     )
 
     @Test

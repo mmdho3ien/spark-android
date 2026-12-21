@@ -73,6 +73,7 @@ class TodayViewModelTest {
     private lateinit var projectRepo: FakeTodayProjectRepository
     private lateinit var preferences: FakeSparkPreferences
     private lateinit var clock: FakeTodayClockProvider
+    private lateinit var widgetUpdater: com.spark.app.widget.RecordingWidgetStateUpdater
 
     @Before
     fun setUp() {
@@ -90,6 +91,7 @@ class TodayViewModelTest {
         projectRepo = FakeTodayProjectRepository()
         preferences = FakeSparkPreferences()
         clock = FakeTodayClockProvider(date = today, hour = 9)
+        widgetUpdater = com.spark.app.widget.RecordingWidgetStateUpdater()
     }
 
     @After
@@ -111,6 +113,7 @@ class TodayViewModelTest {
         taskSyncDelegate = TodayTaskSyncDelegate(studyRepo, projectRepo, taskRepo),
         feedbackController = NoOpFeedbackController,
         gamificationTracker = NoOpGamificationProgressTracker,
+        widgetStateUpdater = widgetUpdater,
     )
 
     @Test
@@ -405,6 +408,45 @@ class TodayViewModelTest {
         assertTrue(activeHero.isStreakAtRisk)
         assertEquals(FlameMood.NIGHT_CRITICAL, activeHero.flameMood)
         activeJob.cancel()
+    }
+
+    @Test
+    fun `completing Today task pushes updated streak and StreakState to WidgetStateUpdater`() = runTest(testDispatcher) {
+        dailyLogRepo.upsertDailyLog(
+            testUid,
+            DailyLog(date = today, studyMinutesLogged = 35, tasksTotal = 2, tasksCompleted = 0),
+        )
+        val task = TodayTask(
+            id = "task-widget-1",
+            title = "Finish Algebra Sheet",
+            size = TaskSize.M,
+            isCompleted = false,
+            sourceType = TaskSourceType.MANUAL,
+            createdDate = today,
+        )
+        val otherTask = TodayTask(
+            id = "task-widget-2",
+            title = "Read Notes",
+            size = TaskSize.S,
+            isCompleted = false,
+            sourceType = TaskSourceType.MANUAL,
+            createdDate = today,
+        )
+        taskRepo.upsertTask(testUid, task)
+        taskRepo.upsertTask(testUid, otherTask)
+
+        val vm = createViewModel()
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.toggleTaskCompletion(task)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(com.spark.app.widget.RecordedWidgetPush(currentStreak = 3, streakState = StreakState.SPARK)),
+            widgetUpdater.pushes,
+        )
+        job.cancel()
     }
 }
 

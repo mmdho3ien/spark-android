@@ -25,6 +25,7 @@ import com.spark.app.domain.repository.DailyLogRepository
 import com.spark.app.domain.repository.RoutineRepository
 import com.spark.app.domain.repository.TodayTaskRepository
 import com.spark.app.domain.repository.UserProfileRepository
+import com.spark.app.widget.WidgetStateUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +62,7 @@ class TodayViewModel @Inject constructor(
     private val taskSyncDelegate: TodayTaskSyncDelegate,
     private val feedbackController: FeedbackController,
     private val gamificationTracker: GamificationProgressTracker,
+    private val widgetStateUpdater: WidgetStateUpdater,
 ) : ViewModel() {
 
     private data class ModalState(
@@ -678,6 +680,11 @@ class TodayViewModel @Inject constructor(
         if (profileChanged) {
             userProfileRepository.upsertProfile(uid, workingProfile)
         }
+
+        widgetStateUpdater.updateLiveState(
+            currentStreak = workingProfile.currentStreak,
+            streakState = effectiveState,
+        )
 
         if (completedTaskKey != null || completedExamStageKey != null || projectClearedTitle != null ||
             newlyQualifiedSpark || newlyQualifiedBlaze || primaryXpAdded > 0L
