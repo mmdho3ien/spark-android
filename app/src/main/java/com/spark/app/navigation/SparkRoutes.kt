@@ -26,4 +26,7 @@ data object FocusTimerRoute : SparkRoute
 data object ProjectsRoute : SparkRoute
 
 @Serializable
+data class ProjectDetailRoute(val projectId: String) : SparkRoute
+
+@Serializable
 data object ProgressRoute : SparkRoute

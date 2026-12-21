@@ -28,7 +28,9 @@ import com.spark.app.core.designsystem.components.SparkNavTab
 import com.spark.app.core.designsystem.components.SparkSheetOverlayHost
 import com.spark.app.feature.auth.AuthScreen
 import com.spark.app.feature.progress.ProgressPlaceholderScreen
-import com.spark.app.feature.projects.ProjectsPlaceholderScreen
+import com.spark.app.feature.projects.ProjectDetailScreen
+import com.spark.app.feature.projects.ProjectsScreen
+import com.spark.app.feature.projects.ProjectsViewModel
 import com.spark.app.feature.study.ExamDetailScreen
 import com.spark.app.feature.study.FocusTimerScreen
 import com.spark.app.feature.study.StudyScreen
@@ -94,12 +96,14 @@ private fun SignedInShell(
         currentDestination?.hasRoute<StudyRoute>() == true ||
             currentDestination?.hasRoute<ExamDetailRoute>() == true ||
             currentDestination?.hasRoute<FocusTimerRoute>() == true -> SparkNavTab.Study
-        currentDestination?.hasRoute<ProjectsRoute>() == true -> SparkNavTab.Projects
+        currentDestination?.hasRoute<ProjectsRoute>() == true ||
+            currentDestination?.hasRoute<ProjectDetailRoute>() == true -> SparkNavTab.Projects
         currentDestination?.hasRoute<ProgressRoute>() == true -> SparkNavTab.Progress
         else -> SparkNavTab.Today
     }
     val showBottomBar = currentDestination?.hasRoute<ExamDetailRoute>() != true &&
-        currentDestination?.hasRoute<FocusTimerRoute>() != true
+        currentDestination?.hasRoute<FocusTimerRoute>() != true &&
+        currentDestination?.hasRoute<ProjectDetailRoute>() != true
 
     Column(
         modifier = modifier
@@ -146,7 +150,23 @@ private fun SignedInShell(
                 )
             }
             composable<ProjectsRoute> {
-                ProjectsPlaceholderScreen()
+                ProjectsScreen(
+                    onOpenProjectDetail = { projectId ->
+                        navController.navigate(ProjectDetailRoute(projectId = projectId))
+                    },
+                )
+            }
+            composable<ProjectDetailRoute> { entry ->
+                val route = entry.toRoute<ProjectDetailRoute>()
+                val projectsEntry = remember(entry) {
+                    navController.getBackStackEntry<ProjectsRoute>()
+                }
+                val sharedProjectsViewModel: ProjectsViewModel = hiltViewModel(projectsEntry)
+                ProjectDetailScreen(
+                    projectId = route.projectId,
+                    onNavigateBack = { navController.popBackStack() },
+                    viewModel = sharedProjectsViewModel,
+                )
             }
             composable<ProgressRoute> {
                 ProgressPlaceholderScreen()

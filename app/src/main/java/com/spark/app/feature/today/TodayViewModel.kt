@@ -80,9 +80,6 @@ class TodayViewModel @Inject constructor(
     private val modalState = MutableStateFlow(ModalState())
     private val bannerIdCounter = AtomicLong(1L)
 
-    // Tracks tasks that have already awarded XP in this session to prevent uncheck/re-check XP farming.
-    private val xpAwardedTaskIds = mutableSetOf<String>()
-
     private var latestSession: LiveSessionData? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -483,11 +480,14 @@ class TodayViewModel @Inject constructor(
             )
 
             var baseXp = 0
-            if (nextCompleted && xpAwardedTaskIds.add(task.id)) {
-                baseXp += when (task.sourceType) {
-                    TaskSourceType.EXAM_STAGE -> task.examStage?.let { xpRankEngine.examStageBaseXp(it) }
-                        ?: xpRankEngine.taskBaseXp(task.size)
-                    else -> xpRankEngine.taskBaseXp(task.size)
+            if (nextCompleted) {
+                val canonicalKey = taskSyncDelegate.canonicalXpKeyForTodayTask(task)
+                if (taskSyncDelegate.claimTaskXpIfFirst(canonicalKey)) {
+                    baseXp += when (task.sourceType) {
+                        TaskSourceType.EXAM_STAGE -> task.examStage?.let { xpRankEngine.examStageBaseXp(it) }
+                            ?: xpRankEngine.taskBaseXp(task.size)
+                        else -> xpRankEngine.taskBaseXp(task.size)
+                    }
                 }
                 if (syncResult.projectClearedTitle != null) {
                     baseXp += xpRankEngine.projectClearBaseXp()

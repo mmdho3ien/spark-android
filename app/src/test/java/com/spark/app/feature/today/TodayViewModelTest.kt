@@ -107,7 +107,7 @@ class TodayViewModelTest {
         streakEngine = StreakEngine(),
         routineEngine = RoutineEngine(),
         xpRankEngine = XpRankEngine(),
-        taskSyncDelegate = TodayTaskSyncDelegate(studyRepo, projectRepo),
+        taskSyncDelegate = TodayTaskSyncDelegate(studyRepo, projectRepo, taskRepo),
         feedbackController = NoOpFeedbackController,
     )
 

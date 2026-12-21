@@ -142,7 +142,7 @@ class StudyViewModelTest {
         studyRepo.setBooks(listOf(book))
 
         val vm = createViewModel()
-        val syncDelegate = TodayTaskSyncDelegate(studyRepo, projectRepo)
+        val syncDelegate = TodayTaskSyncDelegate(studyRepo, projectRepo, todayTaskRepo)
         val job = launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
@@ -264,7 +264,7 @@ class StudyViewModelTest {
         studyRepo.setBooks(listOf(book))
 
         val vm = createViewModel()
-        val syncDelegate = TodayTaskSyncDelegate(studyRepo, projectRepo)
+        val syncDelegate = TodayTaskSyncDelegate(studyRepo, projectRepo, todayTaskRepo)
         val job = launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
