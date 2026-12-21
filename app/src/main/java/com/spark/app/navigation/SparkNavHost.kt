@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ import com.spark.app.feature.today.TodayScreen
 @Composable
 fun SparkNavHost(
     modifier: Modifier = Modifier,
+    navigateToTodayTrigger: Int = 0,
     sessionViewModel: AppSessionViewModel = hiltViewModel(),
 ) {
     val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
@@ -80,6 +82,7 @@ fun SparkNavHost(
                 is AppSessionState.SignedIn -> {
                     SignedInShell(
                         onSignOut = sessionViewModel::signOut,
+                        navigateToTodayTrigger = navigateToTodayTrigger,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -98,11 +101,23 @@ fun SparkNavHost(
 @Composable
 private fun SignedInShell(
     onSignOut: () -> Unit,
+    navigateToTodayTrigger: Int,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
+
+    LaunchedEffect(navigateToTodayTrigger) {
+        if (navigateToTodayTrigger > 0) {
+            navController.navigate(TodayRoute) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    inclusive = false
+                }
+                launchSingleTop = true
+            }
+        }
+    }
 
     val selectedTab = when {
         currentDestination?.hasRoute<StudyRoute>() == true ||

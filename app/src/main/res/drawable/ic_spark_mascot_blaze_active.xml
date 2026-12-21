@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- Outer radiant lavender aura (#C4B0FF at 20% alpha) -->
+    <path
+        android:fillColor="#C4B0FF"
+        android:fillAlpha="0.20"
+        android:pathData="M50,6 A48,48 0 1,0 50,102 A48,48 0 1,0 50,6 Z" />
+
+    <!-- Secondary blaze silhouette halo (#C4B0FF at 45% alpha) -->
+    <path
+        android:fillColor="#C4B0FF"
+        android:fillAlpha="0.45"
+        android:pathData="M52.24,4 C67.92,18 76.88,30 73.52,42 C81.36,35 89.20,41 89.20,57 C89.20,78 72.40,90 50,90 C27.60,90 10.80,78 10.80,57 C10.80,40 23.12,30 29.84,38 C27.60,24 41.04,12 52.24,4 Z" />
+
+    <!-- Enlarged primary blaze flame silhouette (#9C7CFF) -->
+    <path
+        android:fillColor="#9C7CFF"
+        android:pathData="M52.06,10 C66.48,24 74.72,30 71.63,42 C78.84,35 86.05,41 86.05,57 C86.05,78 70.60,90 50,90 C29.40,90 13.95,78 13.95,57 C13.95,40 25.28,30 31.46,38 C29.40,24 41.76,18 52.06,10 Z" />
+
+    <!-- Radiant white inner core (#F5F6FA at 96% alpha) -->
+    <path
+        android:fillColor="#F5F6FA"
+        android:fillAlpha="0.96"
+        android:pathData="M50,36 C67,50 70,72 50,84 C30,72 33,50 50,36 Z" />
+
+    <!-- Bright expressive sclera ovals -->
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M39,47.5 A8.25,10.5 0 1,0 39,68.5 A8.25,10.5 0 1,0 39,47.5 Z" />
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M61,47.5 A8.25,10.5 0 1,0 61,68.5 A8.25,10.5 0 1,0 61,47.5 Z" />
+
+    <!-- Energized pupils -->
+    <path
+        android:fillColor="#0B0B14"
+        android:pathData="M39.8,53.2 A4.8,4.8 0 1,0 39.8,62.8 A4.8,4.8 0 1,0 39.8,53.2 Z" />
+    <path
+        android:fillColor="#0B0B14"
+        android:pathData="M60.2,53.2 A4.8,4.8 0 1,0 60.2,62.8 A4.8,4.8 0 1,0 60.2,53.2 Z" />
+
+    <!-- Specular catchlights -->
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M38.12,54.82 A1.5,1.5 0 1,0 38.12,57.82 A1.5,1.5 0 1,0 38.12,54.82 Z" />
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M58.52,54.82 A1.5,1.5 0 1,0 58.52,57.82 A1.5,1.5 0 1,0 58.52,54.82 Z" />
+
+    <!-- Cheerful bottom-cheek lift -->
+    <path
+        android:fillColor="#9C7CFF"
+        android:pathData="M39,65.14 A8.91,6.3 0 1,0 39,77.74 A8.91,6.3 0 1,0 39,65.14 Z" />
+    <path
+        android:fillColor="#9C7CFF"
+        android:pathData="M61,65.14 A8.91,6.3 0 1,0 61,77.74 A8.91,6.3 0 1,0 61,65.14 Z" />
+
+    <!-- 4-point lavender-white sparkles -->
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M18,17.5 Q18.73,23.27 24.5,24 Q18.73,24.73 18,30.5 Q17.27,24.73 11.5,24 Q17.27,23.27 18,17.5 Z" />
+    <path
+        android:fillColor="#C4B0FF"
+        android:pathData="M84,22.5 Q84.62,27.38 89.5,28 Q84.62,28.62 84,33.5 Q83.38,28.62 78.5,28 Q83.38,27.38 84,22.5 Z" />
+</vector>

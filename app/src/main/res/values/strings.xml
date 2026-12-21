@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Spark</string>
+    <string name="widget_label">Spark Flame</string>
+    <string name="widget_description">Living purple flame streak and daily mood widget</string>
 </resources>

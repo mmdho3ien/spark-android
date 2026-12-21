@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <group
+        android:pivotX="50"
+        android:pivotY="86"
+        android:scaleX="0.94"
+        android:scaleY="0.94">
+
+        <!-- Deep purple tense flame silhouette (#5E42B5) -->
+        <path
+            android:fillColor="#5E42B5"
+            android:pathData="M51.86,10 C64.88,24 72.32,30 69.53,42 C76.04,35 82.55,41 82.55,57 C82.55,78 68.6,90 50,90 C31.4,90 17.45,78 17.45,57 C17.45,40 27.68,30 33.26,38 C31.4,24 42.56,18 51.86,10 Z" />
+
+        <!-- Subtle muted inner core (#7D63CC at 28% alpha) -->
+        <path
+            android:fillColor="#7D63CC"
+            android:fillAlpha="0.28"
+            android:pathData="M50,43 C64.45,57 67,72 50,84 C33,72 35.55,57 50,43 Z" />
+
+        <!-- Sharp eyes -->
+        <path
+            android:fillColor="#F5F6FA"
+            android:pathData="M39,49.5 A8.25,8.5 0 1,0 39,66.5 A8.25,8.5 0 1,0 39,49.5 Z" />
+        <path
+            android:fillColor="#F5F6FA"
+            android:pathData="M61,49.5 A8.25,8.5 0 1,0 61,66.5 A8.25,8.5 0 1,0 61,49.5 Z" />
+
+        <!-- Pupils -->
+        <path
+            android:fillColor="#0B0B14"
+            android:pathData="M39.8,54.4 A4.4,4.4 0 1,0 39.8,63.2 A4.4,4.4 0 1,0 39.8,54.4 Z" />
+        <path
+            android:fillColor="#0B0B14"
+            android:pathData="M60.2,54.4 A4.4,4.4 0 1,0 60.2,63.2 A4.4,4.4 0 1,0 60.2,54.4 Z" />
+
+        <!-- Sharp V-angled furrowed lids -->
+        <path
+            android:pathData="M28.28,49.5 L48.9,55.62"
+            android:strokeWidth="5.2"
+            android:strokeColor="#5E42B5"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M51.1,55.62 L71.72,49.5"
+            android:strokeWidth="5.2"
+            android:strokeColor="#5E42B5"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- Subtle outer lavender glow disc (#C4B0FF at 16% alpha) -->
+    <path
+        android:fillColor="#C4B0FF"
+        android:fillAlpha="0.16"
+        android:pathData="M50,14 A44,44 0 1,0 50,102 A44,44 0 1,0 50,14 Z" />
+
+    <!-- Vibrant primary flame silhouette (#9C7CFF) -->
+    <path
+        android:fillColor="#9C7CFF"
+        android:pathData="M52,10 C66,24 74,30 71,42 C78,35 85,41 85,57 C85,78 70,90 50,90 C30,90 15,78 15,57 C15,40 26,30 32,38 C30,24 42,18 52,10 Z" />
+
+    <!-- Bright white inner core (#F5F6FA at 90% alpha) -->
+    <path
+        android:fillColor="#F5F6FA"
+        android:fillAlpha="0.90"
+        android:pathData="M50,36 C67,50 70,72 50,84 C30,72 33,50 50,36 Z" />
+
+    <!-- White sclera ovals -->
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M39,48 A8.25,10 0 1,0 39,68 A8.25,10 0 1,0 39,48 Z" />
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M61,48 A8.25,10 0 1,0 61,68 A8.25,10 0 1,0 61,48 Z" />
+
+    <!-- Pupils -->
+    <path
+        android:fillColor="#0B0B14"
+        android:pathData="M39.8,53.6 A4.4,4.4 0 1,0 39.8,62.4 A4.4,4.4 0 1,0 39.8,53.6 Z" />
+    <path
+        android:fillColor="#0B0B14"
+        android:pathData="M60.2,53.6 A4.4,4.4 0 1,0 60.2,62.4 A4.4,4.4 0 1,0 60.2,53.6 Z" />
+
+    <!-- Specular catchlights -->
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M38.26,54.96 A1.5,1.5 0 1,0 38.26,57.96 A1.5,1.5 0 1,0 38.26,54.96 Z" />
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M58.66,54.96 A1.5,1.5 0 1,0 58.66,57.96 A1.5,1.5 0 1,0 58.66,54.96 Z" />
+
+    <!-- Cheerful bottom-cheek lift under eyes -->
+    <path
+        android:fillColor="#9C7CFF"
+        android:pathData="M39,64.4 A9.08,6.8 0 1,0 39,78.0 A9.08,6.8 0 1,0 39,64.4 Z" />
+    <path
+        android:fillColor="#9C7CFF"
+        android:pathData="M61,64.4 A9.08,6.8 0 1,0 61,78.0 A9.08,6.8 0 1,0 61,64.4 Z" />
+</vector>

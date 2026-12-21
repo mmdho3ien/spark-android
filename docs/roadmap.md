@@ -124,7 +124,7 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
 ---
 
 ## Phase 7: Living Home Screen Widget & Polish
-- [ ] **T7.1 — Jetpack Glance Living Widget**
+- [x] **T7.1 — Jetpack Glance Living Widget**
   - Build `SparkGlanceWidget` rendering `SparkMascot` mood artwork, current streak count, and subtle status subtitle on `#0B0B14` rounded container.
   - Ensure **zero quick-complete buttons**; tapping anywhere launches `MainActivity` to `Today`.
   - **Done when:** Widget adds cleanly to Android home screen and renders crisp dark UI.

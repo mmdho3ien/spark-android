@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <group
+        android:pivotX="50"
+        android:pivotY="86"
+        android:scaleX="0.82"
+        android:scaleY="0.82">
+
+        <!-- Contracted dark violet flame silhouette (#472E96) -->
+        <path
+            android:fillColor="#472E96"
+            android:pathData="M51.76,10 C64.08,24 71.12,30 68.48,42 C74.64,35 80.80,41 80.80,57 C80.80,78 67.6,90 50,90 C32.4,90 19.20,78 19.20,57 C19.20,40 28.88,30 34.16,38 C32.4,24 42.96,18 51.76,10 Z" />
+
+        <!-- Dark purple inner core (#5E42B5 at 34% alpha) -->
+        <path
+            android:fillColor="#5E42B5"
+            android:fillAlpha="0.34"
+            android:pathData="M50,43 C64.45,57 67,72 50,84 C33,72 35.55,57 50,43 Z" />
+
+        <!-- Narrowed sclera ovals -->
+        <path
+            android:fillColor="#F5F6FA"
+            android:pathData="M39,50 A8.25,8 0 1,0 39,66 A8.25,8 0 1,0 39,50 Z" />
+        <path
+            android:fillColor="#F5F6FA"
+            android:pathData="M61,50 A8.25,8 0 1,0 61,66 A8.25,8 0 1,0 61,50 Z" />
+
+        <!-- Tight pupils -->
+        <path
+            android:fillColor="#0B0B14"
+            android:pathData="M39.8,55 A3.6,3.6 0 1,0 39.8,62.2 A3.6,3.6 0 1,0 39.8,55 Z" />
+        <path
+            android:fillColor="#0B0B14"
+            android:pathData="M60.2,55 A3.6,3.6 0 1,0 60.2,62.2 A3.6,3.6 0 1,0 60.2,55 Z" />
+
+        <!-- Steep angled critical brows -->
+        <path
+            android:pathData="M28.28,49.36 L48.9,56.72"
+            android:strokeWidth="5.6"
+            android:strokeColor="#472E96"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M51.1,56.72 L71.72,49.36"
+            android:strokeWidth="5.6"
+            android:strokeColor="#472E96"
+            android:strokeLineCap="round" />
+
+        <!-- Urgent dark inner brow glare strokes -->
+        <path
+            android:pathData="M30.42,49.68 L46.92,55.44"
+            android:strokeWidth="2.4"
+            android:strokeColor="#0B0B14"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M53.08,55.44 L69.58,49.68"
+            android:strokeWidth="2.4"
+            android:strokeColor="#0B0B14"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

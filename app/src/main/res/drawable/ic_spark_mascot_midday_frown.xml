@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- Muted lavender flame silhouette (#7D63CC) -->
+    <path
+        android:fillColor="#7D63CC"
+        android:pathData="M52,10 C66,24 74,30 71,42 C78,35 85,41 85,57 C85,78 70,90 50,90 C30,90 15,78 15,57 C15,40 26,30 32,38 C30,24 42,18 52,10 Z" />
+
+    <!-- Subdued inner core (#9C7CFF at 30% alpha) -->
+    <path
+        android:fillColor="#9C7CFF"
+        android:fillAlpha="0.30"
+        android:pathData="M50,43 C64.45,57 67,72 50,84 C33,72 35.55,57 50,43 Z" />
+
+    <!-- Left & right white sclera ovals -->
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M39,48 A8.25,10 0 1,0 39,68 A8.25,10 0 1,0 39,48 Z" />
+    <path
+        android:fillColor="#F5F6FA"
+        android:pathData="M61,48 A8.25,10 0 1,0 61,68 A8.25,10 0 1,0 61,48 Z" />
+
+    <!-- Slightly lowered pupils -->
+    <path
+        android:fillColor="#0B0B14"
+        android:pathData="M39.8,54.8 A4.4,4.4 0 1,0 39.8,63.6 A4.4,4.4 0 1,0 39.8,54.8 Z" />
+    <path
+        android:fillColor="#0B0B14"
+        android:pathData="M60.2,54.8 A4.4,4.4 0 1,0 60.2,63.6 A4.4,4.4 0 1,0 60.2,54.8 Z" />
+
+    <!-- Slightly lowered flat-angled upper lids -->
+    <path
+        android:pathData="M28.77,49.6 L48.57,52.4"
+        android:strokeWidth="3.6"
+        android:strokeColor="#7D63CC"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M51.43,52.4 L71.23,49.6"
+        android:strokeWidth="3.6"
+        android:strokeColor="#7D63CC"
+        android:strokeLineCap="round" />
+</vector>
