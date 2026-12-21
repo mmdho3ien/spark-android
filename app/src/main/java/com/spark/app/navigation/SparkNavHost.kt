@@ -171,6 +171,11 @@ private fun SignedInShell(
             composable<TodayRoute> {
                 TodayScreen(
                     onOpenSettings = navigateToSettings,
+                    onOpenFocusTimer = {
+                        navController.navigate(FocusTimerRoute) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
             composable<StudyRoute> {

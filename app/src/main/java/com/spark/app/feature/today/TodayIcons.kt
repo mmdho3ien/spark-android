@@ -1,12 +1,17 @@
 package com.spark.app.feature.today
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -14,6 +19,12 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spark.app.core.designsystem.FontDisplay
+import com.spark.app.core.designsystem.SparkTheme
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Custom Compose Canvas duotone/stroke icons for the Today feature.
@@ -252,5 +263,141 @@ fun SettingsSlidersIcon(
         // Bottom track + dot
         drawLine(tint, Offset(w * 0.15f, h * 0.68f), Offset(w * 0.85f, h * 0.68f), strokeWidth, StrokeCap.Round)
         drawCircle(tint, radius = 2.8.dp.toPx(), center = Offset(w * 0.65f, h * 0.68f))
+    }
+}
+
+/**
+ * Asymmetric 3-line menu icon where the bottom bar is shorter than the top two.
+ */
+@Composable
+fun AsymmetricMenuIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 22.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val strokeWidth = 2.1.dp.toPx()
+        // Top bar (full width)
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.14f, h * 0.26f),
+            end = Offset(w * 0.86f, h * 0.26f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        // Middle bar (full width)
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.14f, h * 0.50f),
+            end = Offset(w * 0.86f, h * 0.50f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+        // Bottom bar (shorter asymmetric stroke)
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.14f, h * 0.74f),
+            end = Offset(w * 0.58f, h * 0.74f),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/**
+ * Compact faceted Hexagonal Rank badge drawn directly on Compose [Canvas] for the Today hero.
+ */
+@Composable
+fun TodayHexagonalRankBadge(
+    rank: Int,
+    modifier: Modifier = Modifier,
+    size: Dp = 54.dp,
+) {
+    val colors = SparkTheme.colors
+    val accent = when {
+        rank >= 8 -> colors.semanticMastery
+        rank >= 4 -> colors.semanticXp
+        else -> colors.accentPrimary
+    }
+    val highlight = when {
+        rank >= 8 -> colors.accentPrimaryGlow
+        rank >= 4 -> colors.textPrimary
+        else -> colors.accentPrimaryGlow
+    }
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = this.size.width / 2f
+            val cy = this.size.height / 2f
+            val outerR = minOf(this.size.width, this.size.height) * 0.46f
+            val innerR = outerR * 0.82f
+
+            fun hexPath(radius: Float): Path = Path().apply {
+                for (i in 0 until 6) {
+                    val angle = (PI / 3.0) * i - PI / 2.0
+                    val x = cx + (radius * cos(angle)).toFloat()
+                    val y = cy + (radius * sin(angle)).toFloat()
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+
+            val outerHex = hexPath(outerR)
+            val innerHex = hexPath(innerR)
+
+            // Base metallic dark gradient
+            drawPath(
+                path = outerHex,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        colors.surfaceFeatured,
+                        colors.surfaceTactile,
+                    ),
+                ),
+            )
+
+            // Upper-half faceted sheen
+            val sheenPath = Path().apply {
+                val topAngle = -PI / 2.0
+                val leftAngle = -PI / 2.0 - PI / 3.0
+                val rightAngle = -PI / 2.0 + PI / 3.0
+                moveTo(cx + (outerR * cos(topAngle)).toFloat(), cy + (outerR * sin(topAngle)).toFloat())
+                lineTo(cx + (outerR * cos(rightAngle)).toFloat(), cy + (outerR * sin(rightAngle)).toFloat())
+                lineTo(cx, cy + outerR * 0.05f)
+                lineTo(cx + (outerR * cos(leftAngle)).toFloat(), cy + (outerR * sin(leftAngle)).toFloat())
+                close()
+            }
+            drawPath(
+                path = sheenPath,
+                color = highlight.copy(alpha = 0.18f),
+            )
+
+            // Crisp outer border & inner bevel
+            drawPath(
+                path = outerHex,
+                color = accent,
+                style = Stroke(width = 2.2.dp.toPx(), join = StrokeJoin.Round),
+            )
+            drawPath(
+                path = innerHex,
+                color = highlight.copy(alpha = 0.30f),
+                style = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Round),
+            )
+        }
+
+        BasicText(
+            text = "$rank",
+            style = SparkTheme.typography.displayMedium.copy(
+                fontFamily = FontDisplay,
+                fontSize = if (rank >= 10) 18.sp else 21.sp,
+                lineHeight = 24.sp,
+                color = colors.textPrimary,
+            ),
+        )
     }
 }
