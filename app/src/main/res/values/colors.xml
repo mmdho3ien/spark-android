@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="bg_canvas">#0B0B14</color>
-    <color name="accent_primary">#9C7CFF</color>
-    <color name="accent_primary_glow">#C4B0FF</color>
 </resources>

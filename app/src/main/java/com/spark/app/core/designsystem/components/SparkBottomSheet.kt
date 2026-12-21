@@ -82,7 +82,7 @@ internal class SparkSheetEntry(
     var onDismiss by mutableStateOf(onDismiss)
     var onCloseClick by mutableStateOf(onCloseClick)
     var modifier by mutableStateOf(modifier)
-    var maxHeightFraction by mutableStateOf(maxHeightFraction)
+    var maxHeightFraction by androidx.compose.runtime.mutableFloatStateOf(maxHeightFraction)
     var bodySpacing by mutableStateOf(bodySpacing)
     var horizontalAlignment by mutableStateOf(horizontalAlignment)
     var footer by mutableStateOf(footer)

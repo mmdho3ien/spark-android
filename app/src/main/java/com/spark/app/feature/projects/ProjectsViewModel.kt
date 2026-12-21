@@ -22,6 +22,7 @@ import com.spark.app.domain.repository.ProjectRepository
 import com.spark.app.domain.repository.TodayTaskRepository
 import com.spark.app.domain.repository.UserProfileRepository
 import com.spark.app.feature.today.TodayTaskSyncDelegate
+import com.spark.app.widget.WidgetStateUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +60,7 @@ class ProjectsViewModel @Inject constructor(
     private val taskSyncDelegate: TodayTaskSyncDelegate,
     private val feedbackController: FeedbackController,
     private val gamificationTracker: GamificationProgressTracker,
+    private val widgetStateUpdater: WidgetStateUpdater,
 ) : ViewModel() {
 
     private data class ProjectsSessionData(
@@ -643,6 +645,23 @@ class ProjectsViewModel @Inject constructor(
             val qualified = streakEngine.recordQualifiedDay(workingProfile, effectiveStreakState)
             workingProfile = qualified.updatedProfile
             profileChanged = true
+        } else if (todayTasksChanged &&
+            existingLog.streakState == StreakState.SPARK &&
+            effectiveStreakState == StreakState.BLAZE
+        ) {
+            val upgradedBlazeDays = workingProfile.consecutiveBlazeDays + 1
+            val earnedBlazeFreezes = if (upgradedBlazeDays >= StreakEngine.FREEZE_REWARD_INTERVAL_DAYS) {
+                StreakEngine.BLAZE_7_DAY_FREEZE_REWARD
+            } else {
+                0
+            }
+            val nextFreezes = (workingProfile.mainFreezes + earnedBlazeFreezes)
+                .coerceAtMost(StreakEngine.MAX_MAIN_FREEZES)
+            workingProfile = workingProfile.copy(
+                mainFreezes = nextFreezes,
+                consecutiveBlazeDays = if (earnedBlazeFreezes > 0) 0 else upgradedBlazeDays,
+            )
+            profileChanged = true
         }
 
         if (baseXpToAward > 0) {
@@ -677,6 +696,13 @@ class ProjectsViewModel @Inject constructor(
 
         if (profileChanged) {
             userProfileRepository.upsertProfile(uid, workingProfile)
+        }
+
+        if (todayTasksChanged) {
+            widgetStateUpdater.updateLiveState(
+                currentStreak = workingProfile.currentStreak,
+                streakState = effectiveStreakState,
+            )
         }
 
         if (completedTaskKey != null || projectClearedTitle != null || newlyQualifiedSpark || newlyQualifiedBlaze || primaryXpAdded > 0L) {

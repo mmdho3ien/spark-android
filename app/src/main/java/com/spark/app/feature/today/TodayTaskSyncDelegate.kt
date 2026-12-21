@@ -8,6 +8,7 @@ import com.spark.app.domain.model.TodayTask
 import com.spark.app.domain.repository.ProjectRepository
 import com.spark.app.domain.repository.StudyRepository
 import com.spark.app.domain.repository.TodayTaskRepository
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.util.UUID
@@ -41,6 +42,15 @@ class TodayTaskSyncDelegate @Inject constructor(
      */
     fun claimTaskXpIfFirst(canonicalKey: String): Boolean = synchronized(awardedXpKeys) {
         awardedXpKeys.add(canonicalKey)
+    }
+
+    /**
+     * Clears in-memory session XP deduplication keys on sign-out / account switch.
+     */
+    fun clearSessionDeduplication() {
+        synchronized(awardedXpKeys) {
+            awardedXpKeys.clear()
+        }
     }
 
     /**
@@ -252,7 +262,9 @@ class TodayTaskSyncDelegate @Inject constructor(
             -> Unit
 
             TaskSourceType.HOMEWORK -> {
-                val homeworkList = studyRepository.observeHomework(uid).first()
+                val homeworkList = studyRepository.observeHomework(uid)
+                    .catch { emit(emptyList()) }
+                    .first()
                 val match = homeworkList.firstOrNull {
                     it.id == task.sourceId || it.linkedTodayTaskId == task.id
                 } ?: return
@@ -260,7 +272,9 @@ class TodayTaskSyncDelegate @Inject constructor(
             }
 
             TaskSourceType.PROJECT_TASK -> {
-                val projects = projectRepository.observeProjects(uid).first()
+                val projects = projectRepository.observeProjects(uid)
+                    .catch { emit(emptyList()) }
+                    .first()
                 val (parsedProjectId, parsedTaskId) = parseCompositeId(task.sourceId)
                 val targetProject = projects.firstOrNull { project ->
                     (parsedProjectId != null && project.id == parsedProjectId) ||
@@ -290,7 +304,9 @@ class TodayTaskSyncDelegate @Inject constructor(
         task: TodayTask,
         completed: Boolean,
     ) {
-        val homeworkList = studyRepository.observeHomework(uid).first()
+        val homeworkList = studyRepository.observeHomework(uid)
+            .catch { emit(emptyList()) }
+            .first()
         val match = homeworkList.firstOrNull {
             it.id == task.sourceId || it.linkedTodayTaskId == task.id
         } ?: return
@@ -309,7 +325,9 @@ class TodayTaskSyncDelegate @Inject constructor(
         val chapterIndex = chapterStr?.toIntOrNull() ?: return
         if (examId.isNullOrBlank()) return
 
-        val exams = studyRepository.observeExams(uid).first()
+        val exams = studyRepository.observeExams(uid)
+            .catch { emit(emptyList()) }
+            .first()
         val exam = exams.firstOrNull { it.id == examId } ?: return
 
         var changed = false
@@ -336,7 +354,9 @@ class TodayTaskSyncDelegate @Inject constructor(
         task: TodayTask,
         completed: Boolean,
     ): TaskSourceSyncResult {
-        val projects = projectRepository.observeProjects(uid).first()
+        val projects = projectRepository.observeProjects(uid)
+            .catch { emit(emptyList()) }
+            .first()
         val (parsedProjectId, parsedTaskId) = parseCompositeId(task.sourceId)
         val targetProject = projects.firstOrNull { project ->
             (parsedProjectId != null && project.id == parsedProjectId) ||

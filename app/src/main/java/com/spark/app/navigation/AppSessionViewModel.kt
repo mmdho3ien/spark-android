@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.spark.app.core.celebration.CelebrationDispatcher
 import com.spark.app.core.celebration.CelebrationQueueState
+import com.spark.app.core.time.ClockProvider
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
 import com.spark.app.data.auth.UserSessionInitializer
 import com.spark.app.domain.engine.GamificationProgressTracker
 import com.spark.app.domain.model.UserProfile
 import com.spark.app.domain.repository.UserProfileRepository
+import com.spark.app.feature.today.TodayTaskSyncDelegate
 import com.spark.app.widget.WidgetStateUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 @Immutable
@@ -49,6 +52,8 @@ class AppSessionViewModel @Inject constructor(
     private val celebrationDispatcher: CelebrationDispatcher,
     private val gamificationTracker: GamificationProgressTracker,
     private val widgetStateUpdater: WidgetStateUpdater,
+    private val clockProvider: ClockProvider,
+    private val todayTaskSyncDelegate: TodayTaskSyncDelegate,
 ) : ViewModel() {
 
     private data class InitStatus(
@@ -59,19 +64,25 @@ class AppSessionViewModel @Inject constructor(
 
     private val initStatus = MutableStateFlow(InitStatus())
     private var lastInitializedUid: String? = null
+    private var lastRolloverCheckedDate: LocalDate? = null
+    private var activeUser: AuthUser? = null
 
     val celebrationState: StateFlow<CelebrationQueueState> = celebrationDispatcher.state
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val sessionState: StateFlow<AppSessionState> = authManager.currentUserFlow
         .onEach { user ->
+            activeUser = user
             if (user == null) {
                 lastInitializedUid = null
+                lastRolloverCheckedDate = null
                 initStatus.value = InitStatus()
                 celebrationDispatcher.clear()
                 gamificationTracker.clearSessionDeduplication()
+                todayTaskSyncDelegate.clearSessionDeduplication()
             } else if (lastInitializedUid != user.uid) {
                 lastInitializedUid = user.uid
+                lastRolloverCheckedDate = clockProvider.today()
                 initializeSession(user)
             }
         }
@@ -97,6 +108,20 @@ class AppSessionViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = AppSessionState.Loading,
         )
+
+    /**
+     * Called when the Activity returns to the foreground (`ON_RESUME`).
+     * Re-runs the idempotent day rollover if the local calendar date has advanced while the
+     * app process stayed alive overnight.
+     */
+    fun onAppForegrounded() {
+        val user = activeUser ?: return
+        val today = clockProvider.today()
+        if (lastRolloverCheckedDate != today) {
+            lastRolloverCheckedDate = today
+            initializeSession(user)
+        }
+    }
 
     private fun initializeSession(user: AuthUser) {
         viewModelScope.launch {
@@ -124,6 +149,7 @@ class AppSessionViewModel @Inject constructor(
         viewModelScope.launch {
             celebrationDispatcher.clear()
             gamificationTracker.clearSessionDeduplication()
+            todayTaskSyncDelegate.clearSessionDeduplication()
             widgetStateUpdater.resetToDefault()
             authManager.signOut()
         }

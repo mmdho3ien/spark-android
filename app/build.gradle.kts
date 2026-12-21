@@ -33,6 +33,22 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        val releaseStoreFilePath = (findProperty("SPARK_RELEASE_STORE_FILE") as? String)
+            ?: System.getenv("SPARK_RELEASE_STORE_FILE")
+        if (!releaseStoreFilePath.isNullOrBlank() && file(releaseStoreFilePath).exists()) {
+            create("release") {
+                storeFile = file(releaseStoreFilePath)
+                storePassword = (findProperty("SPARK_RELEASE_STORE_PASSWORD") as? String)
+                    ?: System.getenv("SPARK_RELEASE_STORE_PASSWORD")
+                    ?: ""
+                keyAlias = (findProperty("SPARK_RELEASE_KEY_ALIAS") as? String)
+                    ?: System.getenv("SPARK_RELEASE_KEY_ALIAS")
+                    ?: ""
+                keyPassword = (findProperty("SPARK_RELEASE_KEY_PASSWORD") as? String)
+                    ?: System.getenv("SPARK_RELEASE_KEY_PASSWORD")
+                    ?: ""
+            }
+        }
     }
 
     buildTypes {
@@ -40,7 +56,10 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

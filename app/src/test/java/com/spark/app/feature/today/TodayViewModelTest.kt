@@ -105,7 +105,6 @@ class TodayViewModelTest {
         dailyLogRepository = dailyLogRepo,
         todayTaskRepository = taskRepo,
         routineRepository = routineRepo,
-        preferences = preferences,
         clockProvider = clock,
         streakEngine = StreakEngine(),
         routineEngine = RoutineEngine(),
@@ -355,22 +354,43 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun `settings toggles update SparkPreferences immediately`() = runTest(testDispatcher) {
-        val vm = createViewModel()
-        val job = launch { vm.uiState.collect {} }
-        advanceUntilIdle()
+    fun `TodayTaskSyncDelegate safely ignores failing upstream Flows without crashing`() = runTest(testDispatcher) {
+        val failingStudyRepo = object : StudyRepository by studyRepo {
+            override fun observeHomework(uid: String): Flow<List<Homework>> =
+                kotlinx.coroutines.flow.flow { throw RuntimeException("Simulated offline stream error") }
+            override fun observeExams(uid: String): Flow<List<Exam>> =
+                kotlinx.coroutines.flow.flow { throw RuntimeException("Simulated offline stream error") }
+        }
+        val failingProjectRepo = object : ProjectRepository by projectRepo {
+            override fun observeProjects(uid: String): Flow<List<Project>> =
+                kotlinx.coroutines.flow.flow { throw RuntimeException("Simulated offline stream error") }
+        }
+        val delegate = TodayTaskSyncDelegate(
+            studyRepository = failingStudyRepo,
+            projectRepository = failingProjectRepo,
+            todayTaskRepository = taskRepo,
+        )
 
-        assertTrue(vm.uiState.value.hapticsEnabled)
-        assertTrue(vm.uiState.value.soundEnabled)
+        val hwTask = TodayTask(
+            id = "t-hw",
+            title = "HW",
+            sourceType = TaskSourceType.HOMEWORK,
+            sourceId = "hw-1",
+            createdDate = today,
+        )
+        val projectTask = TodayTask(
+            id = "t-proj",
+            title = "Proj",
+            sourceType = TaskSourceType.PROJECT_TASK,
+            sourceId = "p-1:pt-1",
+            createdDate = today,
+        )
 
-        vm.setHapticsEnabled(false)
-        vm.setSoundEnabled(false)
-        advanceUntilIdle()
-
-        assertFalse(vm.uiState.value.hapticsEnabled)
-        assertFalse(vm.uiState.value.soundEnabled)
-
-        job.cancel()
+        // Should complete gracefully without throwing
+        delegate.syncCompletion(testUid, hwTask, completed = true)
+        delegate.unpinSourceLink(testUid, hwTask)
+        val result = delegate.syncCompletion(testUid, projectTask, completed = true)
+        assertNull(result.projectClearedTitle)
     }
 
     @Test

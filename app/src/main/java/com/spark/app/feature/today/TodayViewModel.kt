@@ -6,7 +6,6 @@ import com.spark.app.core.feedback.FeedbackController
 import com.spark.app.core.time.ClockProvider
 import com.spark.app.data.auth.AuthManager
 import com.spark.app.data.auth.AuthUser
-import com.spark.app.data.local.SparkPreferences
 import com.spark.app.domain.engine.GamificationAction
 import com.spark.app.domain.engine.GamificationProgressTracker
 import com.spark.app.domain.engine.RoutineEngine
@@ -54,7 +53,6 @@ class TodayViewModel @Inject constructor(
     private val dailyLogRepository: DailyLogRepository,
     private val todayTaskRepository: TodayTaskRepository,
     private val routineRepository: RoutineRepository,
-    private val preferences: SparkPreferences,
     private val clockProvider: ClockProvider,
     private val streakEngine: StreakEngine,
     private val routineEngine: RoutineEngine,
@@ -66,7 +64,6 @@ class TodayViewModel @Inject constructor(
 ) : ViewModel() {
 
     private data class ModalState(
-        val showSettingsSheet: Boolean = false,
         val showRoutineManagerSheet: Boolean = false,
         val routineEditor: RoutineEditorState? = null,
         val showQuickAddTaskSheet: Boolean = false,
@@ -112,18 +109,13 @@ class TodayViewModel @Inject constructor(
 
     val uiState: StateFlow<TodayUiState> = combine(
         liveSessionFlow,
-        preferences.hapticsEnabled,
-        preferences.soundEnabled,
         modalState,
-    ) { session, hapticsEnabled, soundEnabled, modal ->
+    ) { session, modal ->
         latestSession = session
         if (session == null) {
             TodayUiState(
                 isLoading = true,
                 todayDateLabel = formatTodayDateLabel(clockProvider.today()),
-                hapticsEnabled = hapticsEnabled,
-                soundEnabled = soundEnabled,
-                showSettingsSheet = modal.showSettingsSheet,
                 showRoutineManagerSheet = modal.showRoutineManagerSheet,
                 routineEditor = modal.routineEditor,
                 showQuickAddTaskSheet = modal.showQuickAddTaskSheet,
@@ -133,8 +125,6 @@ class TodayViewModel @Inject constructor(
         } else {
             buildUiState(
                 session = session,
-                hapticsEnabled = hapticsEnabled,
-                soundEnabled = soundEnabled,
                 modal = modal,
             )
         }
@@ -149,8 +139,6 @@ class TodayViewModel @Inject constructor(
 
     private fun buildUiState(
         session: LiveSessionData,
-        hapticsEnabled: Boolean,
-        soundEnabled: Boolean,
         modal: ModalState,
     ): TodayUiState {
         val profile = session.profile ?: UserProfile(
@@ -216,37 +204,12 @@ class TodayViewModel @Inject constructor(
             routineGroups = routineGroups,
             allRoutines = sortedAllRoutines,
             todayTasks = sortedTasks,
-            hapticsEnabled = hapticsEnabled,
-            soundEnabled = soundEnabled,
-            showSettingsSheet = modal.showSettingsSheet,
             showRoutineManagerSheet = modal.showRoutineManagerSheet,
             routineEditor = modal.routineEditor,
             showQuickAddTaskSheet = modal.showQuickAddTaskSheet,
             quickAddTask = modal.quickAddTask,
             bannerMessage = modal.bannerMessage,
         )
-    }
-
-    // region Settings Sheet (Temporary until T6.3)
-
-    fun openSettingsSheet() {
-        modalState.update { it.copy(showSettingsSheet = true) }
-    }
-
-    fun dismissSettingsSheet() {
-        modalState.update { it.copy(showSettingsSheet = false) }
-    }
-
-    fun setHapticsEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferences.setHapticsEnabled(enabled)
-        }
-    }
-
-    fun setSoundEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferences.setSoundEnabled(enabled)
-        }
     }
 
     // endregion

@@ -74,20 +74,15 @@ import com.spark.app.domain.model.TodayTask
  */
 @Composable
 fun TodayScreen(
-    onSignOut: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenSettings: (() -> Unit)? = null,
     viewModel: TodayViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     TodayScreenContent(
         uiState = uiState,
-        onOpenSettings = onOpenSettings ?: viewModel::openSettingsSheet,
-        onDismissSettings = viewModel::dismissSettingsSheet,
-        onHapticsChange = viewModel::setHapticsEnabled,
-        onSoundChange = viewModel::setSoundEnabled,
-        onSignOut = onSignOut,
+        onOpenSettings = onOpenSettings,
         onOpenRoutineManager = viewModel::openRoutineManager,
         onDismissRoutineManager = viewModel::dismissRoutineManager,
         onStartNewRoutine = viewModel::startNewRoutine,
@@ -116,10 +111,6 @@ fun TodayScreen(
 private fun TodayScreenContent(
     uiState: TodayUiState,
     onOpenSettings: () -> Unit,
-    onDismissSettings: () -> Unit,
-    onHapticsChange: (Boolean) -> Unit,
-    onSoundChange: (Boolean) -> Unit,
-    onSignOut: () -> Unit,
     onOpenRoutineManager: () -> Unit,
     onDismissRoutineManager: () -> Unit,
     onStartNewRoutine: () -> Unit,
@@ -245,21 +236,6 @@ private fun TodayScreenContent(
                 }
             }
         }
-    }
-
-    // Settings Sheet
-    if (uiState.showSettingsSheet) {
-        QuickSettingsSheet(
-            displayName = uiState.displayName,
-            email = uiState.email,
-            rankInfo = uiState.rankInfo,
-            hapticsEnabled = uiState.hapticsEnabled,
-            soundEnabled = uiState.soundEnabled,
-            onHapticsChange = onHapticsChange,
-            onSoundChange = onSoundChange,
-            onSignOut = onSignOut,
-            onDismiss = onDismissSettings,
-        )
     }
 
     // Daily Routine Manager Sheet

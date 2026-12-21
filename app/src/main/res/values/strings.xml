@@ -3,4 +3,6 @@
     <string name="app_name">Spark</string>
     <string name="widget_label">Spark Flame</string>
     <string name="widget_description">Living purple flame streak and daily mood widget</string>
+    <string name="widget_preview_streak">7d</string>
+    <string name="widget_preview_status">Spark secured</string>
 </resources>

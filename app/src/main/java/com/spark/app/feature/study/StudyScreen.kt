@@ -73,7 +73,7 @@ import com.spark.app.domain.model.Homework
 @Composable
 fun StudyScreen(
     onOpenExamDetail: (String) -> Unit,
-    onOpenFocusTimer: () -> Unit = {},
+    onOpenFocusTimer: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: StudyViewModel = hiltViewModel(),
 ) {

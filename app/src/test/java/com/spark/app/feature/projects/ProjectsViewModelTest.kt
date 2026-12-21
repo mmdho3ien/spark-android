@@ -69,6 +69,7 @@ class ProjectsViewModelTest {
     private lateinit var preferences: FakeProjectsPreferences
     private lateinit var clock: FakeProjectsClockProvider
     private lateinit var syncDelegate: TodayTaskSyncDelegate
+    private lateinit var widgetUpdater: com.spark.app.widget.RecordingWidgetStateUpdater
 
     @Before
     fun setUp() {
@@ -86,6 +87,7 @@ class ProjectsViewModelTest {
         routineRepo = FakeProjectsRoutineRepository()
         preferences = FakeProjectsPreferences()
         clock = FakeProjectsClockProvider(date = today)
+        widgetUpdater = com.spark.app.widget.RecordingWidgetStateUpdater()
         syncDelegate = TodayTaskSyncDelegate(
             studyRepository = studyRepo,
             projectRepository = projectRepo,
@@ -110,6 +112,7 @@ class ProjectsViewModelTest {
         taskSyncDelegate = syncDelegate,
         feedbackController = NoOpFeedbackController,
         gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
+        widgetStateUpdater = widgetUpdater,
     )
 
     private fun createTodayViewModel(): TodayViewModel = TodayViewModel(
@@ -118,7 +121,6 @@ class ProjectsViewModelTest {
         dailyLogRepository = dailyLogRepo,
         todayTaskRepository = todayTaskRepo,
         routineRepository = routineRepo,
-        preferences = preferences,
         clockProvider = clock,
         streakEngine = StreakEngine(),
         routineEngine = RoutineEngine(),
@@ -126,8 +128,84 @@ class ProjectsViewModelTest {
         taskSyncDelegate = syncDelegate,
         feedbackController = NoOpFeedbackController,
         gamificationTracker = com.spark.app.domain.engine.NoOpGamificationProgressTracker,
-        widgetStateUpdater = com.spark.app.widget.NoOpWidgetStateUpdater,
+        widgetStateUpdater = widgetUpdater,
     )
+
+    @Test
+    fun `completing pinned project task upgrades SPARK to BLAZE and pushes live widget update`() = runTest(testDispatcher) {
+        // Seed 90m study + SPARK already achieved today, with 6 consecutive Blaze days and 2 of 3 Today tasks done
+        profileRepo.upsertProfile(
+            testUid,
+            UserProfile(
+                uid = testUid,
+                displayName = "Alex Spark",
+                currentStreak = 7,
+                mainFreezes = 0,
+                consecutiveBlazeDays = 6,
+            ),
+        )
+        dailyLogRepo.upsertDailyLog(
+            testUid,
+            DailyLog(
+                date = today,
+                studyMinutesLogged = 95,
+                tasksTotal = 3,
+                tasksCompleted = 2,
+                streakState = com.spark.app.domain.model.StreakState.SPARK,
+            ),
+        )
+        val project = Project(
+            id = "proj-blaze",
+            title = "Blaze Project",
+            colorKey = SubjectColorPalette.PURPLE,
+            tasks = listOf(
+                com.spark.app.domain.model.ProjectTask(
+                    id = "pt-3",
+                    title = "Ship release",
+                    size = TaskSize.M,
+                    isCompleted = false,
+                    linkedTodayTaskId = "today-3",
+                ),
+            ),
+        )
+        projectRepo.upsertProject(testUid, project)
+        todayTaskRepo.upsertTask(
+            testUid,
+            TodayTask(id = "today-1", title = "Task 1", isCompleted = true, createdDate = today),
+        )
+        todayTaskRepo.upsertTask(
+            testUid,
+            TodayTask(id = "today-2", title = "Task 2", isCompleted = true, createdDate = today),
+        )
+        todayTaskRepo.upsertTask(
+            testUid,
+            TodayTask(
+                id = "today-3",
+                title = "Ship release",
+                size = TaskSize.M,
+                isCompleted = false,
+                sourceType = TaskSourceType.PROJECT_TASK,
+                sourceId = TodayTaskSyncDelegate.projectTaskSourceId("proj-blaze", "pt-3"),
+                createdDate = today,
+            ),
+        )
+
+        val vm = createProjectsViewModel()
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.toggleProjectTaskCompletion("proj-blaze", "pt-3")
+        advanceUntilIdle()
+
+        val updatedProfile = profileRepo.getProfile(testUid)!!
+        // 7th consecutive Blaze day -> +2 Main Freezes and counter resets to 0
+        assertEquals(2, updatedProfile.mainFreezes)
+        assertEquals(0, updatedProfile.consecutiveBlazeDays)
+        assertTrue(widgetUpdater.pushes.isNotEmpty())
+        assertEquals(com.spark.app.domain.model.StreakState.BLAZE, widgetUpdater.pushes.last().streakState)
+
+        job.cancel()
+    }
 
     @Test
     fun `project CRUD creates, edits with color sync, classifies deadlines, and deletes with Today cleanup`() =

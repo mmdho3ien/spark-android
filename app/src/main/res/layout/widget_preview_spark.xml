@@ -17,7 +17,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="7d"
+        android:text="@string/widget_preview_streak"
         android:textColor="#F5F6FA"
         android:textSize="20sp"
         android:textStyle="bold" />
@@ -28,7 +28,7 @@
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="Spark secured"
+        android:text="@string/widget_preview_status"
         android:textColor="#9B9EB5"
         android:textSize="11sp" />
 </LinearLayout>

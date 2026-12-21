@@ -413,133 +413,141 @@ class FocusTimerViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            val uid = session.user.uid
-            val today = clockProvider.today()
-            val nowMs = clockProvider.nowEpochMs()
+            try {
+                val uid = session.user.uid
+                val today = clockProvider.today()
+                val nowMs = clockProvider.nowEpochMs()
 
-            val existingLog = session.dailyLog ?: DailyLog(date = today)
-            val tasksTotal = if (session.todayTasks.isNotEmpty()) {
-                session.todayTasks.size
-            } else {
-                existingLog.tasksTotal
-            }
-            val tasksCompleted = if (session.todayTasks.isNotEmpty()) {
-                session.todayTasks.count { it.isCompleted }
-            } else {
-                existingLog.tasksCompleted
-            }
-            val updatedStudyMinutes = existingLog.studyMinutesLogged + draft.durationMinutes
-
-            val evaluatedState = streakEngine.evaluateDailyState(
-                tasksTotal = tasksTotal,
-                tasksCompleted = tasksCompleted,
-                studyMinutesLogged = updatedStudyMinutes,
-            )
-            val previousState = existingLog.streakState
-            val effectiveState = maxStreakTier(previousState, evaluatedState)
-
-            val updatedLog = existingLog.copy(
-                tasksTotal = tasksTotal,
-                tasksCompleted = tasksCompleted,
-                studyMinutesLogged = updatedStudyMinutes,
-                streakState = effectiveState,
-                blazeBonusAwarded = existingLog.blazeBonusAwarded || effectiveState == StreakState.BLAZE,
-            )
-
-            val initialProfile = session.profile ?: UserProfile(
-                uid = uid,
-                displayName = session.user.displayName,
-                photoUrl = session.user.photoUrl,
-            )
-            var workingProfile = initialProfile
-
-            val newlyQualifiedSpark = previousState == StreakState.NONE &&
-                (effectiveState == StreakState.SPARK || effectiveState == StreakState.BLAZE)
-            val newlyQualifiedBlaze = previousState != StreakState.BLAZE &&
-                effectiveState == StreakState.BLAZE
-
-            // Credit newly qualified Spark/Blaze day or upgrade Spark -> Blaze without double-incrementing streak.
-            if (newlyQualifiedSpark) {
-                val qualified = streakEngine.recordQualifiedDay(workingProfile, effectiveState)
-                workingProfile = qualified.updatedProfile
-            } else if (previousState == StreakState.SPARK && effectiveState == StreakState.BLAZE) {
-                val upgradedBlazeDays = workingProfile.consecutiveBlazeDays + 1
-                val earnedBlazeFreezes = if (upgradedBlazeDays >= StreakEngine.FREEZE_REWARD_INTERVAL_DAYS) {
-                    StreakEngine.BLAZE_7_DAY_FREEZE_REWARD
+                val existingLog = session.dailyLog ?: DailyLog(date = today)
+                val tasksTotal = if (session.todayTasks.isNotEmpty()) {
+                    session.todayTasks.size
                 } else {
-                    0
+                    existingLog.tasksTotal
                 }
-                val nextFreezes = (workingProfile.mainFreezes + earnedBlazeFreezes)
-                    .coerceAtMost(StreakEngine.MAX_MAIN_FREEZES)
-                workingProfile = workingProfile.copy(
-                    mainFreezes = nextFreezes,
-                    consecutiveBlazeDays = if (earnedBlazeFreezes > 0) 0 else upgradedBlazeDays,
+                val tasksCompleted = if (session.todayTasks.isNotEmpty()) {
+                    session.todayTasks.count { it.isCompleted }
+                } else {
+                    existingLog.tasksCompleted
+                }
+                val updatedStudyMinutes = existingLog.studyMinutesLogged + draft.durationMinutes
+
+                val evaluatedState = streakEngine.evaluateDailyState(
+                    tasksTotal = tasksTotal,
+                    tasksCompleted = tasksCompleted,
+                    studyMinutesLogged = updatedStudyMinutes,
                 )
-            }
+                val previousState = existingLog.streakState
+                val effectiveState = maxStreakTier(previousState, evaluatedState)
 
-            val baseWithDeepFocus = xpRankEngine.studySessionBaseXp(
-                durationMinutes = draft.durationMinutes,
-                deepFocusEarned = draft.deepFocusEarned,
-            )
-            val xpCalc = xpRankEngine.calculateXp(
-                baseXp = baseWithDeepFocus,
-                profile = workingProfile,
-                isBlazeActive = effectiveState == StreakState.BLAZE,
-                nowEpochMs = nowMs,
-            )
-            val xpAward = xpRankEngine.applyXp(workingProfile, xpCalc.totalXp.toLong())
-            workingProfile = xpAward.updatedProfile
+                val updatedLog = existingLog.copy(
+                    tasksTotal = tasksTotal,
+                    tasksCompleted = tasksCompleted,
+                    studyMinutesLogged = updatedStudyMinutes,
+                    streakState = effectiveState,
+                    blazeBonusAwarded = existingLog.blazeBonusAwarded || effectiveState == StreakState.BLAZE,
+                )
 
-            val studySession = StudySession(
-                id = UUID.randomUUID().toString(),
-                date = today,
-                bookId = target.bookId,
-                linkedEntityId = target.linkedEntityId,
-                mode = control.mode,
-                durationMinutes = draft.durationMinutes,
-                deepFocusEarned = draft.deepFocusEarned,
-                tag = draft.selectedTag,
-                note = draft.note.trim().ifEmpty { null },
-                xpEarned = xpCalc.totalXp,
-            )
-
-            studyRepository.logStudySession(uid, studySession)
-            dailyLogRepository.upsertDailyLog(uid, updatedLog)
-            userProfileRepository.upsertProfile(uid, workingProfile)
-
-            widgetStateUpdater.updateLiveState(
-                currentStreak = workingProfile.currentStreak,
-                streakState = effectiveState,
-            )
-
-            gamificationTracker.recordProgress(
-                GamificationAction(
+                val initialProfile = session.profile ?: UserProfile(
                     uid = uid,
-                    today = today,
-                    nowEpochMs = nowMs,
-                    profileBeforeAction = initialProfile,
-                    profileAfterPrimaryAction = workingProfile,
-                    isBlazeActive = effectiveState == StreakState.BLAZE,
-                    primaryXpAdded = xpAward.xpAdded,
-                    studyMinutesLoggedDelta = draft.durationMinutes,
-                    sparkQualifiedToday = newlyQualifiedSpark,
-                    blazeQualifiedToday = newlyQualifiedBlaze,
-                ),
-            )
-
-            feedbackController.performSuccess()
-            stopTicker()
-            controlState.update {
-                it.copy(
-                    phase = FocusTimerPhase.IDLE,
-                    accumulatedElapsedMs = 0L,
-                    runningSinceEpochMs = null,
-                    displayElapsedMs = 0L,
-                    deepFocusEarned = true,
-                    showDiscardPrompt = false,
-                    postSessionDraft = null,
-                    sessionSaved = true,
+                    displayName = session.user.displayName,
+                    photoUrl = session.user.photoUrl,
                 )
+                var workingProfile = initialProfile
+
+                val newlyQualifiedSpark = previousState == StreakState.NONE &&
+                    (effectiveState == StreakState.SPARK || effectiveState == StreakState.BLAZE)
+                val newlyQualifiedBlaze = previousState != StreakState.BLAZE &&
+                    effectiveState == StreakState.BLAZE
+
+                // Credit newly qualified Spark/Blaze day or upgrade Spark -> Blaze without double-incrementing streak.
+                if (newlyQualifiedSpark) {
+                    val qualified = streakEngine.recordQualifiedDay(workingProfile, effectiveState)
+                    workingProfile = qualified.updatedProfile
+                } else if (previousState == StreakState.SPARK && effectiveState == StreakState.BLAZE) {
+                    val upgradedBlazeDays = workingProfile.consecutiveBlazeDays + 1
+                    val earnedBlazeFreezes = if (upgradedBlazeDays >= StreakEngine.FREEZE_REWARD_INTERVAL_DAYS) {
+                        StreakEngine.BLAZE_7_DAY_FREEZE_REWARD
+                    } else {
+                        0
+                    }
+                    val nextFreezes = (workingProfile.mainFreezes + earnedBlazeFreezes)
+                        .coerceAtMost(StreakEngine.MAX_MAIN_FREEZES)
+                    workingProfile = workingProfile.copy(
+                        mainFreezes = nextFreezes,
+                        consecutiveBlazeDays = if (earnedBlazeFreezes > 0) 0 else upgradedBlazeDays,
+                    )
+                }
+
+                val baseWithDeepFocus = xpRankEngine.studySessionBaseXp(
+                    durationMinutes = draft.durationMinutes,
+                    deepFocusEarned = draft.deepFocusEarned,
+                )
+                val xpCalc = xpRankEngine.calculateXp(
+                    baseXp = baseWithDeepFocus,
+                    profile = workingProfile,
+                    isBlazeActive = effectiveState == StreakState.BLAZE,
+                    nowEpochMs = nowMs,
+                )
+                val xpAward = xpRankEngine.applyXp(workingProfile, xpCalc.totalXp.toLong())
+                workingProfile = xpAward.updatedProfile
+
+                val studySession = StudySession(
+                    id = UUID.randomUUID().toString(),
+                    date = today,
+                    bookId = target.bookId,
+                    linkedEntityId = target.linkedEntityId,
+                    mode = control.mode,
+                    durationMinutes = draft.durationMinutes,
+                    deepFocusEarned = draft.deepFocusEarned,
+                    tag = draft.selectedTag,
+                    note = draft.note.trim().ifEmpty { null },
+                    xpEarned = xpCalc.totalXp,
+                )
+
+                studyRepository.logStudySession(uid, studySession)
+                dailyLogRepository.upsertDailyLog(uid, updatedLog)
+                userProfileRepository.upsertProfile(uid, workingProfile)
+
+                widgetStateUpdater.updateLiveState(
+                    currentStreak = workingProfile.currentStreak,
+                    streakState = effectiveState,
+                )
+
+                gamificationTracker.recordProgress(
+                    GamificationAction(
+                        uid = uid,
+                        today = today,
+                        nowEpochMs = nowMs,
+                        profileBeforeAction = initialProfile,
+                        profileAfterPrimaryAction = workingProfile,
+                        isBlazeActive = effectiveState == StreakState.BLAZE,
+                        primaryXpAdded = xpAward.xpAdded,
+                        studyMinutesLoggedDelta = draft.durationMinutes,
+                        sparkQualifiedToday = newlyQualifiedSpark,
+                        blazeQualifiedToday = newlyQualifiedBlaze,
+                    ),
+                )
+
+                feedbackController.performSuccess()
+                stopTicker()
+                controlState.update {
+                    it.copy(
+                        phase = FocusTimerPhase.IDLE,
+                        accumulatedElapsedMs = 0L,
+                        runningSinceEpochMs = null,
+                        displayElapsedMs = 0L,
+                        deepFocusEarned = true,
+                        showDiscardPrompt = false,
+                        postSessionDraft = null,
+                        sessionSaved = true,
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                controlState.update { state ->
+                    state.copy(postSessionDraft = state.postSessionDraft?.copy(isSaving = false))
+                }
             }
         }
     }

@@ -94,11 +94,11 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
 ---
 
 ## Phase 5: Work & Projects Hub
-- [ ] **T5.1 — Projects List & Creation**
+- [x] **T5.1 — Projects List & Creation**
   - Build `Projects` tab with `TactileCard` project cards showing color indicator, optional deadline, `ThickProgressBar`, and task count.
   - Build `AddProjectSheet` (Title, Color, optional Deadline).
   - **Done when:** Creating projects and viewing real-time completion percentages works smoothly.
-- [ ] **T5.2 — Project Detail (`S / M / L` Tasks & Project Clear Bonus)**
+- [x] **T5.2 — Project Detail (`S / M / L` Tasks & Project Clear Bonus)**
   - Build `ProjectDetailScreen` with quick-add task input and one-tap `S` / `M` / `L` pill selector.
   - Add `+ Today` shortcut per task with bidirectional completion sync.
   - Implement `Project Clear Bonus (+150 XP)` trigger when the final task is checked off.
@@ -107,16 +107,16 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
 ---
 
 ## Phase 6: Progress Hub, Celebrations & Settings
-- [ ] **T6.1 — Progress Tab: Rank Header & Weekly Quests**
+- [x] **T6.1 — Progress Tab: Rank Header & Weekly Quests**
   - Build glossy hexagonal Rank Badge header + XP bar.
   - Build `WeeklyQuests` section (`Bronze`, `Silver`, `Gold` cards with progress bars), `1x Reroll` action, and `Reward Chest` card (`SurfaceFeatured`).
   - Handle Chest opening animation and `3/3` freeze overflow conversion to `24h 2x XP Booster` banner.
   - **Done when:** Quests track live progress from Study/Projects/Today, reroll works once per week, and chest awards properly.
-- [ ] **T6.2 — 8-Tier Achievements Grid & Streak Calendar**
+- [x] **T6.2 — 8-Tier Achievements Grid & Streak Calendar**
   - Build Achievements list/grid showing all achievements with Level `1–8` visual badges and progress bars.
   - Build Streak Calendar showing `Spark`, `Blaze`, `Frozen`, and missed days alongside Main Freeze (3) and Routine Freeze (3) wallets.
   - **Done when:** Crossing any achievement threshold upgrades its level badge and awards escalating XP.
-- [ ] **T6.3 — Celebration Overlays & Settings Screen**
+- [x] **T6.3 — Celebration Overlays & Settings Screen**
   - Build reusable `CelebrationOverlay` for Rank-Up, Achievement Level-Up, Project Clear, and Weekly Chest.
   - Build `SettingsScreen` matching the reference layout (`Profile`, `Haptic feedback` InvertedToggleSwitch, `Sound effects` InvertedToggleSwitch, `Sign out`).
   - **Done when:** Toggles immediately control app-wide haptics/sound and celebrations fire smoothly without blocking UI state.
@@ -132,7 +132,7 @@ Execute phases strictly in order. Every task is atomic, self-contained, and incl
   - Connect `WidgetStateUpdater` to Today task completion and Study Timer completion for instant widget refresh.
   - Implement `WidgetMoodSchedulerWorker` (`WorkManager`) updating mood states at `12:00`, `17:00`, `21:00`, and `00:00`.
   - **Done when:** Widget automatically shifts through Morning → Midday → Evening → Night urgency states and calms immediately upon hitting `Spark` or `Blaze`.
-- [ ] **T7.3 — End-to-End QA & Edge-Case Hardening**
+- [x] **T7.3 — End-to-End QA & Edge-Case Hardening**
   - Verify offline mode (airplane mode task/timer usage → reconnect Firestore sync).
   - Audit all screens against `docs/DESIGN_SYSTEM.md` (zero Material 3 leakage, zero orange, crisp contrast, smooth 60fps scrolling).
   - **Done when:** Release APK builds cleanly and passes full daily workflow walkthrough.
