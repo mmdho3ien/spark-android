@@ -1,8 +1,16 @@
 package com.spark.app.feature.today
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +36,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.spark.app.core.designsystem.FontDisplay
 import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.components.PrimaryPillButton
 import com.spark.app.core.designsystem.components.SegmentedOption
@@ -45,8 +56,9 @@ import com.spark.app.domain.model.RoutineSlot
 
 /**
  * Daily Routine Manager & Quick-Composer bottom sheet.
- * Allows creating, editing, and deleting everyday routines synced to Firestore with an airy
- * single-row segmented composition.
+ * Matches the airy sheet craft of [QuickAddTaskSheet]: spacious title input, crisp 3-pill
+ * Morning / Day / Night selector, 2-card Check / Counter mode selector, neat target stepper,
+ * and pinned tactile [PrimaryPillButton].
  */
 @Composable
 fun RoutineManagerSheet(
@@ -83,7 +95,7 @@ fun RoutineManagerSheet(
         onCloseClick = {
             if (editor != null) onCancelEditor() else onDismiss()
         },
-        bodySpacing = 20.dp,
+        bodySpacing = 18.dp,
         footer = {
             if (editor != null) {
                 PrimaryPillButton(
@@ -174,7 +186,7 @@ private fun RoutineManagerListBody(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 18.dp),
+                .padding(vertical = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
@@ -208,6 +220,7 @@ private fun RoutineManagerListBody(
                                 text = routine.title,
                                 style = typography.titleMedium.copy(color = colors.textPrimary),
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             val slotLabel = routine.slot.displayLabel()
                             val modeLabel = when (routine.mode) {
@@ -259,14 +272,8 @@ private fun RoutineEditorFormBody(
             SegmentedOption(value = slot, label = slot.displayLabel())
         }
     }
-    val modeOptions = remember {
-        listOf(
-            SegmentedOption(value = RoutineMode.CHECK, label = "Check"),
-            SegmentedOption(value = RoutineMode.COUNTER, label = "Counter"),
-        )
-    }
 
-    // Spacious self-explanatory text input (no noisy uppercase label above it)
+    // 1. Spacious title input
     SparkDarkTextField(
         value = editor.title,
         onValueChange = onTitleChange,
@@ -274,22 +281,40 @@ private fun RoutineEditorFormBody(
         onDone = { if (editor.canSave) onSave() },
     )
 
-    // Single-row Morning · Day · Night segmented pill selector
+    // 2. Crisp 3-pill Morning / Day / Night selector
     SparkSegmentedPillSelector(
         options = slotOptions,
         selected = editor.slot,
         onSelected = onSlotSelected,
     )
 
-    // Single-row Check · Counter segmented pill selector
-    SparkSegmentedPillSelector(
-        options = modeOptions,
-        selected = editor.mode,
-        onSelected = onModeSelected,
-    )
+    // 3. Clean 2-card Check / Counter mode selector
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        RoutineModeChoiceCard(
+            title = "Check",
+            subtitle = "Once per day",
+            isSelected = editor.mode == RoutineMode.CHECK,
+            onClick = { onModeSelected(RoutineMode.CHECK) },
+            modifier = Modifier.weight(1f),
+        )
+        RoutineModeChoiceCard(
+            title = "Counter",
+            subtitle = "Track daily reps",
+            isSelected = editor.mode == RoutineMode.COUNTER,
+            onClick = { onModeSelected(RoutineMode.COUNTER) },
+            modifier = Modifier.weight(1f),
+        )
+    }
 
-    // Target Count stepper (only when Counter mode is selected)
-    if (editor.mode == RoutineMode.COUNTER) {
+    // 4. Neat Target Count stepper (animated when Counter mode is selected)
+    AnimatedVisibility(
+        visible = editor.mode == RoutineMode.COUNTER,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
         val stepperShape = RoundedCornerShape(SparkTheme.radii.compactCard)
         Row(
             modifier = Modifier
@@ -356,6 +381,85 @@ private fun RoutineEditorFormBody(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RoutineModeChoiceCard(
+    title: String,
+    subtitle: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SparkTheme.colors
+    val typography = SparkTheme.typography
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
+    val shape = RoundedCornerShape(SparkTheme.radii.compactCard)
+
+    val containerBg by animateColorAsState(
+        targetValue = if (isSelected) colors.surfaceFeatured else colors.surfaceTactile,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+        label = "routineModeCardBg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) colors.accentPrimary else colors.borderSubtle,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+        label = "routineModeCardBorder",
+    )
+
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(containerBg)
+            .border(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = borderColor,
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.RadioButton,
+            ) {
+                feedback.performLightClick(view)
+                onClick()
+            }
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) colors.accentPrimary else colors.textMuted.copy(alpha = 0.5f)),
+            )
+            BasicText(
+                text = title,
+                style = typography.titleMedium.copy(
+                    fontFamily = FontDisplay,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = if (isSelected) colors.textPrimary else colors.textSecondary,
+                ),
+                maxLines = 1,
+            )
+        }
+        BasicText(
+            text = subtitle,
+            style = typography.bodySmall.copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = if (isSelected) colors.textSecondary else colors.textMuted,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

@@ -123,6 +123,7 @@ fun TodayTaskDto.toDomain(id: String): TodayTask = TodayTask(
     examStage = examStage.toEnumOrNull<ExamStage>(),
     colorKey = colorKey,
     createdDate = createdDate.toLocalDateOrFallback(),
+    scheduledTime = scheduledTime?.takeIf { it.isNotBlank() },
 )
 
 fun TodayTask.toDto(): TodayTaskDto = TodayTaskDto(
@@ -134,6 +135,7 @@ fun TodayTask.toDto(): TodayTaskDto = TodayTaskDto(
     examStage = examStage?.name,
     colorKey = colorKey,
     createdDate = createdDate.toString(),
+    scheduledTime = scheduledTime?.takeIf { it.isNotBlank() },
 )
 
 // --- Routine ---

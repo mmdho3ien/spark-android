@@ -9,7 +9,7 @@ import com.spark.app.domain.model.Routine
 import com.spark.app.domain.model.RoutineMode
 import com.spark.app.domain.model.RoutineSlot
 import com.spark.app.domain.model.StreakState
-import com.spark.app.domain.model.TaskSize
+import com.spark.app.domain.model.TaskPriority
 import com.spark.app.domain.model.TodayTask
 
 import java.time.LocalDate
@@ -69,14 +69,42 @@ data class RoutineEditorState(
 }
 
 /**
- * State for the Quick-Add Today Task sheet.
+ * Day options for scheduling a task from [QuickAddTaskSheet].
+ */
+enum class TaskScheduleDay(
+    val offsetDays: Long,
+    val label: String,
+) {
+    TODAY(0L, "Today"),
+    TOMORROW(1L, "Tomorrow"),
+    DAY_AFTER(2L, "Day After"),
+}
+
+/**
+ * State for the Quick-Add Task sheet (Signal/Noise priority, date, optional time).
  */
 @Immutable
 data class QuickAddTaskState(
     val title: String = "",
-    val size: TaskSize = TaskSize.S,
+    val priority: TaskPriority = TaskPriority.SIGNAL,
+    val scheduleDay: TaskScheduleDay = TaskScheduleDay.TODAY,
+    val hasScheduledTime: Boolean = false,
+    val scheduledHour: Int = 9,
+    val scheduledMinute: Int = 0,
 ) {
     val canAdd: Boolean get() = title.trim().isNotEmpty()
+
+    val formattedScheduledTime: String?
+        get() = if (hasScheduledTime) {
+            String.format(
+                Locale.US,
+                "%02d:%02d",
+                scheduledHour.coerceIn(0, 23),
+                scheduledMinute.coerceIn(0, 59),
+            )
+        } else {
+            null
+        }
 }
 
 /**
@@ -117,6 +145,8 @@ data class TodayUiState(
 ) {
     val tasksCompletedCount: Int get() = todayTasks.count { it.isCompleted }
     val tasksTotalCount: Int get() = todayTasks.size
+    val signalTasks: List<TodayTask> get() = todayTasks.filter { it.priority == TaskPriority.SIGNAL }
+    val noiseTasks: List<TodayTask> get() = todayTasks.filter { it.priority == TaskPriority.NOISE }
 }
 
 private val TODAY_HEADER_DATE_FORMATTER: DateTimeFormatter =

@@ -38,6 +38,7 @@ data class TodayTaskDto(
     val examStage: String? = null,
     val colorKey: String? = null,
     val createdDate: String = "",
+    val scheduledTime: String? = null,
 )
 
 data class RoutineDto(

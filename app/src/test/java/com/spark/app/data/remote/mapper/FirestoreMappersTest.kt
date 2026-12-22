@@ -79,7 +79,7 @@ class FirestoreMappersTest {
     }
 
     @Test
-    fun `TodayTask round-trips including examStage and unknown enum fallbacks`() {
+    fun `TodayTask round-trips including examStage, scheduledTime, and unknown enum fallbacks`() {
         val original = TodayTask(
             id = "task-1",
             title = "Practice Chapter 3",
@@ -90,6 +90,7 @@ class FirestoreMappersTest {
             examStage = ExamStage.PRACTICE,
             colorKey = "indigo",
             createdDate = LocalDate.of(2026, 12, 20),
+            scheduledTime = "14:30",
         )
         assertEquals(original, original.toDto().toDomain(id = original.id))
 
@@ -99,10 +100,12 @@ class FirestoreMappersTest {
             sourceType = "INVALID",
             examStage = "INVALID",
             createdDate = "2026-12-20",
+            scheduledTime = "   ",
         ).toDomain(id = "task-2")
         assertEquals(TaskSize.S, defensive.size)
         assertEquals(TaskSourceType.MANUAL, defensive.sourceType)
         assertNull(defensive.examStage)
+        assertNull(defensive.scheduledTime)
     }
 
     @Test

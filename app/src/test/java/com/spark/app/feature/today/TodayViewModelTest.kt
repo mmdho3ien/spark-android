@@ -24,6 +24,7 @@ import com.spark.app.domain.model.RoutineMode
 import com.spark.app.domain.model.RoutineSlot
 import com.spark.app.domain.model.StreakState
 import com.spark.app.domain.model.StudySession
+import com.spark.app.domain.model.TaskPriority
 import com.spark.app.domain.model.TaskSize
 import com.spark.app.domain.model.TaskSourceType
 import com.spark.app.domain.model.TodayTask
@@ -218,10 +219,11 @@ class TodayViewModelTest {
         val job = launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
-        // Add 3 tasks (default S = +15 XP)
+        // Add 3 Noise tasks (TaskSize.S = +15 XP)
         listOf("Task 1", "Task 2", "Task 3").forEach { title ->
             vm.openQuickAddTask()
             vm.updateQuickAddTitle(title)
+            vm.updateQuickAddPriority(TaskPriority.NOISE)
             vm.submitQuickAddTask()
             advanceUntilIdle()
         }
@@ -468,6 +470,121 @@ class TodayViewModelTest {
         )
         job.cancel()
     }
+
+    @Test
+    fun `Signal vs Noise maps cleanly to TaskSize L and S and groups legacy M as Signal`() = runTest(testDispatcher) {
+        val legacyMedium = TodayTask(
+            id = "legacy-m",
+            title = "Legacy Medium Task",
+            size = TaskSize.M,
+            createdDate = today,
+        )
+        taskRepo.setTasks(listOf(legacyMedium))
+
+        val vm = createViewModel()
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        // Default priority is SIGNAL -> TaskSize.L
+        vm.openQuickAddTask()
+        vm.updateQuickAddTitle("Ship core feature")
+        vm.submitQuickAddTask()
+        advanceUntilIdle()
+
+        // Explicit NOISE -> TaskSize.S
+        vm.openQuickAddTask()
+        vm.updateQuickAddTitle("Organize desktop")
+        vm.updateQuickAddPriority(TaskPriority.NOISE)
+        vm.submitQuickAddTask()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(2, state.signalTasks.size)
+        assertEquals(1, state.noiseTasks.size)
+
+        val signalTask = state.signalTasks.first { it.title == "Ship core feature" }
+        assertEquals(TaskSize.L, signalTask.size)
+        assertEquals(TaskPriority.SIGNAL, signalTask.priority)
+
+        val noiseTask = state.noiseTasks.single()
+        assertEquals("Organize desktop", noiseTask.title)
+        assertEquals(TaskSize.S, noiseTask.size)
+        assertEquals(TaskPriority.NOISE, noiseTask.priority)
+
+        // Legacy M is grouped under Signal without losing its TaskSize.M
+        assertTrue(state.signalTasks.any { it.id == "legacy-m" && it.size == TaskSize.M })
+
+        job.cancel()
+    }
+
+    @Test
+    fun `scheduling tasks for Tomorrow and Day After persists future dates without affecting today streak`() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        // Schedule for Tomorrow
+        vm.openQuickAddTask()
+        vm.updateQuickAddTitle("Prepare presentation")
+        vm.updateQuickAddScheduleDay(TaskScheduleDay.TOMORROW)
+        vm.submitQuickAddTask()
+        advanceUntilIdle()
+
+        assertEquals("Scheduled for Tomorrow", vm.uiState.value.bannerMessage?.title)
+        assertEquals(0, vm.uiState.value.tasksTotalCount)
+
+        // Schedule for Day After with time
+        vm.openQuickAddTask()
+        vm.updateQuickAddTitle("Dentist appointment")
+        vm.updateQuickAddScheduleDay(TaskScheduleDay.DAY_AFTER)
+        vm.updateQuickAddHasTime(true)
+        vm.updateQuickAddTime(hour = 14, minute = 30)
+        vm.submitQuickAddTask()
+        advanceUntilIdle()
+
+        assertEquals("Scheduled for Day After", vm.uiState.value.bannerMessage?.title)
+        assertEquals(0, vm.uiState.value.tasksTotalCount)
+
+        val storedTomorrow = taskRepo.allTasks.first { it.title == "Prepare presentation" }
+        assertEquals(today.plusDays(1), storedTomorrow.createdDate)
+        assertNull(storedTomorrow.scheduledTime)
+
+        val storedDayAfter = taskRepo.allTasks.first { it.title == "Dentist appointment" }
+        assertEquals(today.plusDays(2), storedDayAfter.createdDate)
+        assertEquals("14:30", storedDayAfter.scheduledTime)
+
+        job.cancel()
+    }
+
+    @Test
+    fun `quick-add optional scheduledTime persists HH mm and sorts timed tasks before untimed`() = runTest(testDispatcher) {
+        val vm = createViewModel()
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        // Untimed task
+        vm.openQuickAddTask()
+        vm.updateQuickAddTitle("Anytime task")
+        vm.submitQuickAddTask()
+        advanceUntilIdle()
+
+        // Timed task at 08:15
+        vm.openQuickAddTask()
+        vm.updateQuickAddTitle("Morning standup")
+        vm.updateQuickAddHasTime(true)
+        vm.updateQuickAddTime(hour = 8, minute = 15)
+        vm.submitQuickAddTask()
+        advanceUntilIdle()
+
+        val signals = vm.uiState.value.signalTasks
+        assertEquals(2, signals.size)
+        assertEquals("Morning standup", signals[0].title)
+        assertEquals("08:15", signals[0].scheduledTime)
+        assertEquals("Anytime task", signals[1].title)
+        assertNull(signals[1].scheduledTime)
+
+        job.cancel()
+    }
 }
 
 // region Lightweight In-Memory Fakes
@@ -499,6 +616,7 @@ private class FakeTodayDailyLogRepository : DailyLogRepository {
 
 private class FakeTodayTaskRepository : TodayTaskRepository {
     private val tasks = MutableStateFlow<List<TodayTask>>(emptyList())
+    val allTasks: List<TodayTask> get() = tasks.value
     fun setTasks(items: List<TodayTask>) { tasks.value = items }
     override fun observeTodayTasks(uid: String, date: LocalDate): Flow<List<TodayTask>> =
         tasks.map { list -> list.filter { it.createdDate == date } }

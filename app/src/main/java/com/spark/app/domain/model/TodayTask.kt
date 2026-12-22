@@ -8,6 +8,16 @@ enum class TaskSize {
     L,
 }
 
+/**
+ * Steve Jobs' "Signal vs. Noise" priority paradigm for Today tasks:
+ * - [SIGNAL]: Vital tasks that must be finished today (maps to [TaskSize.L] for new tasks; legacy [TaskSize.M] also treated as Signal).
+ * - [NOISE]: Secondary/optional tasks that can wait (maps to [TaskSize.S]).
+ */
+enum class TaskPriority {
+    SIGNAL,
+    NOISE,
+}
+
 enum class TaskSourceType {
     MANUAL,
     HOMEWORK,
@@ -25,4 +35,16 @@ data class TodayTask(
     val examStage: ExamStage? = null,
     val colorKey: String? = null,
     val createdDate: LocalDate,
-)
+    val scheduledTime: String? = null,
+) {
+    val priority: TaskPriority
+        get() = when (size) {
+            TaskSize.L, TaskSize.M -> TaskPriority.SIGNAL
+            TaskSize.S -> TaskPriority.NOISE
+        }
+}
+
+fun TaskPriority.toTaskSize(): TaskSize = when (this) {
+    TaskPriority.SIGNAL -> TaskSize.L
+    TaskPriority.NOISE -> TaskSize.S
+}

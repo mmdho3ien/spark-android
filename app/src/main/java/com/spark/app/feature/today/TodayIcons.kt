@@ -58,6 +58,7 @@ fun PurpleFlameIcon(
     tint: Color,
     modifier: Modifier = Modifier,
     size: Dp = 16.dp,
+    innerCoreTint: Color? = null,
 ) {
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
@@ -73,6 +74,18 @@ fun PurpleFlameIcon(
             close()
         }
         drawPath(path = outer, color = tint)
+
+        if (innerCoreTint != null) {
+            val core = Path().apply {
+                moveTo(w * 0.50f, h * 0.42f)
+                cubicTo(w * 0.62f, h * 0.54f, w * 0.66f, h * 0.66f, w * 0.64f, h * 0.76f)
+                cubicTo(w * 0.62f, h * 0.84f, w * 0.56f, h * 0.88f, w * 0.50f, h * 0.88f)
+                cubicTo(w * 0.44f, h * 0.88f, w * 0.38f, h * 0.84f, w * 0.36f, h * 0.76f)
+                cubicTo(w * 0.34f, h * 0.66f, w * 0.39f, h * 0.54f, w * 0.50f, h * 0.42f)
+                close()
+            }
+            drawPath(path = core, color = innerCoreTint)
+        }
     }
 }
 
@@ -273,33 +286,33 @@ fun SettingsSlidersIcon(
 fun AsymmetricMenuIcon(
     tint: Color,
     modifier: Modifier = Modifier,
-    size: Dp = 22.dp,
+    size: Dp = 26.dp,
 ) {
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val strokeWidth = 2.1.dp.toPx()
+        val strokeWidth = 2.4.dp.toPx()
         // Top bar (full width)
         drawLine(
             color = tint,
-            start = Offset(w * 0.14f, h * 0.26f),
-            end = Offset(w * 0.86f, h * 0.26f),
+            start = Offset(w * 0.12f, h * 0.24f),
+            end = Offset(w * 0.88f, h * 0.24f),
             strokeWidth = strokeWidth,
             cap = StrokeCap.Round,
         )
         // Middle bar (full width)
         drawLine(
             color = tint,
-            start = Offset(w * 0.14f, h * 0.50f),
-            end = Offset(w * 0.86f, h * 0.50f),
+            start = Offset(w * 0.12f, h * 0.50f),
+            end = Offset(w * 0.88f, h * 0.50f),
             strokeWidth = strokeWidth,
             cap = StrokeCap.Round,
         )
         // Bottom bar (shorter asymmetric stroke)
         drawLine(
             color = tint,
-            start = Offset(w * 0.14f, h * 0.74f),
-            end = Offset(w * 0.58f, h * 0.74f),
+            start = Offset(w * 0.12f, h * 0.76f),
+            end = Offset(w * 0.58f, h * 0.76f),
             strokeWidth = strokeWidth,
             cap = StrokeCap.Round,
         )
@@ -307,13 +320,51 @@ fun AsymmetricMenuIcon(
 }
 
 /**
- * Compact faceted Hexagonal Rank badge drawn directly on Compose [Canvas] for the Today hero.
+ * Minimal clock icon for displaying optional task `scheduledTime`.
+ */
+@Composable
+fun ClockIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 13.dp,
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = 1.5.dp.toPx()
+        val center = Offset(w * 0.50f, h * 0.50f)
+        val radius = minOf(w, h) * 0.40f
+        drawCircle(
+            color = tint,
+            radius = radius,
+            center = center,
+            style = Stroke(width = stroke),
+        )
+        drawLine(
+            color = tint,
+            start = center,
+            end = Offset(center.x, center.y - radius * 0.56f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = center,
+            end = Offset(center.x + radius * 0.44f, center.y + radius * 0.14f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/**
+ * Faceted Hexagonal Rank badge drawn directly on Compose [Canvas] for the Today hero.
  */
 @Composable
 fun TodayHexagonalRankBadge(
     rank: Int,
     modifier: Modifier = Modifier,
-    size: Dp = 54.dp,
+    size: Dp = 66.dp,
 ) {
     val colors = SparkTheme.colors
     val accent = when {
@@ -381,7 +432,7 @@ fun TodayHexagonalRankBadge(
             drawPath(
                 path = outerHex,
                 color = accent,
-                style = Stroke(width = 2.2.dp.toPx(), join = StrokeJoin.Round),
+                style = Stroke(width = 2.4.dp.toPx(), join = StrokeJoin.Round),
             )
             drawPath(
                 path = innerHex,
@@ -390,12 +441,13 @@ fun TodayHexagonalRankBadge(
             )
         }
 
+        val digitSize = if (rank >= 10) (size.value * 0.32f).sp else (size.value * 0.38f).sp
         BasicText(
             text = "$rank",
             style = SparkTheme.typography.displayMedium.copy(
                 fontFamily = FontDisplay,
-                fontSize = if (rank >= 10) 18.sp else 21.sp,
-                lineHeight = 24.sp,
+                fontSize = digitSize,
+                lineHeight = digitSize * 1.15f,
                 color = colors.textPrimary,
             ),
         )

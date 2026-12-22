@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -156,106 +158,128 @@ private fun SignedInShell(
         }
     }
 
-    Column(
+    val navigateToTab: (SparkNavTab) -> Unit = { tab ->
+        val destination: SparkRoute = when (tab) {
+            SparkNavTab.Today -> TodayRoute
+            SparkNavTab.Study -> StudyRoute
+            SparkNavTab.Projects -> ProjectsRoute
+            SparkNavTab.Progress -> ProgressRoute
+        }
+        navController.navigate(destination) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    var isHomeDrawerOpen by remember { mutableStateOf(false) }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(SparkTheme.colors.bgCanvas),
     ) {
-        NavHost(
-            navController = navController,
-            startDestination = TodayRoute,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
+        Column(
+            modifier = Modifier.fillMaxSize(),
         ) {
-            composable<TodayRoute> {
-                TodayScreen(
-                    onOpenSettings = navigateToSettings,
-                    onOpenFocusTimer = {
-                        navController.navigate(FocusTimerRoute) {
-                            launchSingleTop = true
-                        }
-                    },
-                )
-            }
-            composable<StudyRoute> {
-                StudyScreen(
-                    onOpenExamDetail = { examId ->
-                        navController.navigate(ExamDetailRoute(examId = examId))
-                    },
-                    onOpenFocusTimer = {
-                        navController.navigate(FocusTimerRoute)
-                    },
-                )
-            }
-            composable<ExamDetailRoute> { entry ->
-                val route = entry.toRoute<ExamDetailRoute>()
-                val studyEntry = remember(entry) {
-                    navController.getBackStackEntry<StudyRoute>()
+            NavHost(
+                navController = navController,
+                startDestination = TodayRoute,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) {
+                composable<TodayRoute> {
+                    TodayScreen(
+                        onOpenDrawer = { isHomeDrawerOpen = true },
+                        onOpenFocusTimer = {
+                            navController.navigate(FocusTimerRoute) {
+                                launchSingleTop = true
+                            }
+                        },
+                    )
                 }
-                val sharedStudyViewModel: StudyViewModel = hiltViewModel(studyEntry)
-                ExamDetailScreen(
-                    examId = route.examId,
-                    onNavigateBack = { navController.popBackStack() },
-                    viewModel = sharedStudyViewModel,
-                )
-            }
-            composable<FocusTimerRoute> {
-                FocusTimerScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                )
-            }
-            composable<ProjectsRoute> {
-                ProjectsScreen(
-                    onOpenProjectDetail = { projectId ->
-                        navController.navigate(ProjectDetailRoute(projectId = projectId))
-                    },
-                )
-            }
-            composable<ProjectDetailRoute> { entry ->
-                val route = entry.toRoute<ProjectDetailRoute>()
-                val projectsEntry = remember(entry) {
-                    navController.getBackStackEntry<ProjectsRoute>()
+                composable<StudyRoute> {
+                    StudyScreen(
+                        onOpenExamDetail = { examId ->
+                            navController.navigate(ExamDetailRoute(examId = examId))
+                        },
+                        onOpenFocusTimer = {
+                            navController.navigate(FocusTimerRoute)
+                        },
+                    )
                 }
-                val sharedProjectsViewModel: ProjectsViewModel = hiltViewModel(projectsEntry)
-                ProjectDetailScreen(
-                    projectId = route.projectId,
-                    onNavigateBack = { navController.popBackStack() },
-                    viewModel = sharedProjectsViewModel,
-                )
+                composable<ExamDetailRoute> { entry ->
+                    val route = entry.toRoute<ExamDetailRoute>()
+                    val studyEntry = remember(entry) {
+                        navController.getBackStackEntry<StudyRoute>()
+                    }
+                    val sharedStudyViewModel: StudyViewModel = hiltViewModel(studyEntry)
+                    ExamDetailScreen(
+                        examId = route.examId,
+                        onNavigateBack = { navController.popBackStack() },
+                        viewModel = sharedStudyViewModel,
+                    )
+                }
+                composable<FocusTimerRoute> {
+                    FocusTimerScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                    )
+                }
+                composable<ProjectsRoute> {
+                    ProjectsScreen(
+                        onOpenProjectDetail = { projectId ->
+                            navController.navigate(ProjectDetailRoute(projectId = projectId))
+                        },
+                    )
+                }
+                composable<ProjectDetailRoute> { entry ->
+                    val route = entry.toRoute<ProjectDetailRoute>()
+                    val projectsEntry = remember(entry) {
+                        navController.getBackStackEntry<ProjectsRoute>()
+                    }
+                    val sharedProjectsViewModel: ProjectsViewModel = hiltViewModel(projectsEntry)
+                    ProjectDetailScreen(
+                        projectId = route.projectId,
+                        onNavigateBack = { navController.popBackStack() },
+                        viewModel = sharedProjectsViewModel,
+                    )
+                }
+                composable<ProgressRoute> {
+                    ProgressScreen(
+                        onOpenSettings = navigateToSettings,
+                    )
+                }
+                composable<SettingsRoute> {
+                    SettingsScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                        onSignOut = onSignOut,
+                    )
+                }
             }
-            composable<ProgressRoute> {
-                ProgressScreen(
-                    onOpenSettings = navigateToSettings,
-                )
-            }
-            composable<SettingsRoute> {
-                SettingsScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                    onSignOut = onSignOut,
+
+            if (showBottomBar) {
+                MinimalBottomBar(
+                    selectedTab = selectedTab,
+                    onTabSelected = navigateToTab,
                 )
             }
         }
 
-        if (showBottomBar) {
-            MinimalBottomBar(
-                selectedTab = selectedTab,
-                onTabSelected = { tab ->
-                    val destination: SparkRoute = when (tab) {
-                        SparkNavTab.Today -> TodayRoute
-                        SparkNavTab.Study -> StudyRoute
-                        SparkNavTab.Projects -> ProjectsRoute
-                        SparkNavTab.Progress -> ProgressRoute
-                    }
-                    navController.navigate(destination) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-            )
-        }
+        // In-window Left Slide-Over Drawer (strictly Compose Foundation, zero Dialog)
+        SparkHomeDrawer(
+            isOpen = isHomeDrawerOpen,
+            onDismiss = { isHomeDrawerOpen = false },
+            onNavigateFocusTimer = {
+                navController.navigate(FocusTimerRoute) {
+                    launchSingleTop = true
+                }
+            },
+            onNavigateProjects = { navigateToTab(SparkNavTab.Projects) },
+            onNavigateProgress = { navigateToTab(SparkNavTab.Progress) },
+            onSignOut = onSignOut,
+        )
     }
 }

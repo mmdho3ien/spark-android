@@ -16,10 +16,11 @@ import com.spark.app.domain.model.Routine
 import com.spark.app.domain.model.RoutineMode
 import com.spark.app.domain.model.RoutineSlot
 import com.spark.app.domain.model.StreakState
-import com.spark.app.domain.model.TaskSize
+import com.spark.app.domain.model.TaskPriority
 import com.spark.app.domain.model.TaskSourceType
 import com.spark.app.domain.model.TodayTask
 import com.spark.app.domain.model.UserProfile
+import com.spark.app.domain.model.toTaskSize
 import com.spark.app.domain.repository.DailyLogRepository
 import com.spark.app.domain.repository.RoutineRepository
 import com.spark.app.domain.repository.TodayTaskRepository
@@ -147,7 +148,11 @@ class TodayViewModel @Inject constructor(
             photoUrl = session.user.photoUrl,
         )
         val sortedTasks = session.todayTasks.sortedWith(
-            compareBy<TodayTask> { it.isCompleted }.thenBy { it.title.lowercase() },
+            compareBy<TodayTask> { it.priority.ordinal }
+                .thenBy { it.isCompleted }
+                .thenBy { it.scheduledTime == null }
+                .thenBy { it.scheduledTime.orEmpty() }
+                .thenBy { it.title.lowercase() },
         )
         val tasksTotal = sortedTasks.size
         val tasksCompleted = sortedTasks.count { it.isCompleted }
@@ -423,8 +428,27 @@ class TodayViewModel @Inject constructor(
         modalState.update { it.copy(quickAddTask = it.quickAddTask.copy(title = title)) }
     }
 
-    fun updateQuickAddSize(size: TaskSize) {
-        modalState.update { it.copy(quickAddTask = it.quickAddTask.copy(size = size)) }
+    fun updateQuickAddPriority(priority: TaskPriority) {
+        modalState.update { it.copy(quickAddTask = it.quickAddTask.copy(priority = priority)) }
+    }
+
+    fun updateQuickAddScheduleDay(scheduleDay: TaskScheduleDay) {
+        modalState.update { it.copy(quickAddTask = it.quickAddTask.copy(scheduleDay = scheduleDay)) }
+    }
+
+    fun updateQuickAddHasTime(hasTime: Boolean) {
+        modalState.update { it.copy(quickAddTask = it.quickAddTask.copy(hasScheduledTime = hasTime)) }
+    }
+
+    fun updateQuickAddTime(hour: Int, minute: Int) {
+        modalState.update {
+            it.copy(
+                quickAddTask = it.quickAddTask.copy(
+                    scheduledHour = hour.coerceIn(0, 23),
+                    scheduledMinute = minute.coerceIn(0, 59),
+                ),
+            )
+        }
     }
 
     fun submitQuickAddTask() {
@@ -434,24 +458,36 @@ class TodayViewModel @Inject constructor(
         if (trimmedTitle.isEmpty()) return
 
         val today = clockProvider.today()
+        val targetDate = today.plusDays(draft.scheduleDay.offsetDays)
+        val scheduledTime = draft.formattedScheduledTime
         val newTask = TodayTask(
             id = UUID.randomUUID().toString(),
             title = trimmedTitle,
-            size = draft.size,
+            size = draft.priority.toTaskSize(),
             isCompleted = false,
             sourceType = TaskSourceType.MANUAL,
-            createdDate = today,
+            createdDate = targetDate,
+            scheduledTime = scheduledTime,
         )
 
         viewModelScope.launch {
             todayTaskRepository.upsertTask(session.user.uid, newTask)
-            val updatedTasks = session.todayTasks + newTask
-            reconcileDailyLogAndStreak(
-                session = session,
-                updatedTasks = updatedTasks,
-                xpBaseToAward = 0,
-                awardedTaskId = null,
-            )
+            if (draft.scheduleDay == TaskScheduleDay.TODAY) {
+                val updatedTasks = session.todayTasks + newTask
+                reconcileDailyLogAndStreak(
+                    session = session,
+                    updatedTasks = updatedTasks,
+                    xpBaseToAward = 0,
+                    awardedTaskId = null,
+                )
+            } else {
+                val subtitle = if (scheduledTime != null) "$trimmedTitle · $scheduledTime" else trimmedTitle
+                showBanner(
+                    title = "Scheduled for ${draft.scheduleDay.label}",
+                    subtitle = subtitle,
+                    isXpAccent = false,
+                )
+            }
             modalState.update {
                 it.copy(
                     showQuickAddTaskSheet = false,
