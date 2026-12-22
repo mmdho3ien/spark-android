@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -36,8 +37,8 @@ import com.spark.app.core.designsystem.components.DrumWheelPicker
 import com.spark.app.core.designsystem.components.PrimaryPillButton
 import com.spark.app.core.designsystem.components.SegmentedOption
 import com.spark.app.core.designsystem.components.SparkBottomSheet
+import com.spark.app.core.designsystem.components.SparkDarkTextField
 import com.spark.app.core.designsystem.components.SparkMattePillSelector
-import com.spark.app.core.designsystem.components.SparkUnderlineTextField
 import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.model.TaskPriority
 import java.util.Locale
@@ -48,10 +49,10 @@ private val MatteCardBg = Color(0xFF171826)
 /**
  * Knowunity-grade bottom sheet for adding a task:
  * 1. Slim drag handle + centered bold title (no close `×` button)
- * 2. Borderless bottom-underlined title input (`18.sp` Medium)
- * 3. Borderless matte Signal vs. Noise cards (active flips to crisp white with dark ink)
- * 4. Borderless matte Date & Time pill selectors with inline dual DrumWheelPicker
- * 5. Single pinned full-width white tactile [PrimaryPillButton]
+ * 2. Rounded dark title input (`18.dp` radius, `#171826` fill, `#25273B` → Lavender focus border)
+ * 3. Matte Signal vs. Noise cards (selected = 15% Lavender tint + crisp Lavender border)
+ * 4. Matte Date & Time pill selectors with inline dual DrumWheelPicker
+ * 5. Single pinned full-width white tactile [PrimaryPillButton] (only solid white element in sheet)
  */
 @Composable
 fun QuickAddTaskSheet(
@@ -99,17 +100,19 @@ fun QuickAddTaskSheet(
             )
         },
     ) {
-        // 1. Borderless bottom-underlined title input
-        SparkUnderlineTextField(
+        // 1. Rounded dark title input
+        SparkDarkTextField(
             value = state.title,
             onValueChange = onTitleChange,
             placeholder = "What needs to get done?",
+            containerColor = MatteCardBg,
+            unfocusedBorderColor = colors.borderTactile,
             onDone = {
                 if (state.canAdd) onSubmit()
             },
         )
 
-        // 2. Borderless matte Signal vs. Noise side-by-side cards (active = crisp white)
+        // 2. Matte Signal vs. Noise side-by-side cards (active = Lavender tint + border)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -130,7 +133,7 @@ fun QuickAddTaskSheet(
             )
         }
 
-        // 3. Borderless matte Date selector: Today | Tomorrow | Day After
+        // 3. Matte Date selector: Today | Tomorrow | Day After
         SparkMattePillSelector(
             options = dayOptions,
             selected = state.scheduleDay,
@@ -216,17 +219,22 @@ internal fun MatteChoiceCard(
     val shape = RoundedCornerShape(SparkTheme.radii.compactCard)
 
     val containerBg by animateColorAsState(
-        targetValue = if (isSelected) colors.ctaPrimaryBg else MatteCardBg,
+        targetValue = if (isSelected) colors.accentPrimary.copy(alpha = 0.15f) else MatteCardBg,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
         label = "matteChoiceBg",
     )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) colors.accentPrimary else Color.Transparent,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+        label = "matteChoiceBorder",
+    )
     val titleColor by animateColorAsState(
-        targetValue = if (isSelected) colors.bgCanvas else colors.textPrimary,
+        targetValue = if (isSelected) colors.textPrimary else colors.textSecondary,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
         label = "matteChoiceTitle",
     )
     val subtitleColor by animateColorAsState(
-        targetValue = if (isSelected) colors.bgCanvas.copy(alpha = 0.68f) else colors.textSecondary,
+        targetValue = if (isSelected) colors.textSecondary else colors.textMuted,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
         label = "matteChoiceSubtitle",
     )
@@ -235,6 +243,7 @@ internal fun MatteChoiceCard(
         modifier = modifier
             .clip(shape)
             .background(containerBg)
+            .border(width = 1.5.dp, color = borderColor, shape = shape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

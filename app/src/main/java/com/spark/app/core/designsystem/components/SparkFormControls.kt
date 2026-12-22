@@ -150,6 +150,8 @@ fun SparkDarkTextField(
     placeholder: String,
     modifier: Modifier = Modifier,
     onDone: (() -> Unit)? = null,
+    containerColor: Color = SparkTheme.colors.surfaceElevated,
+    unfocusedBorderColor: Color = SparkTheme.colors.borderSubtle,
 ) {
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
@@ -157,7 +159,7 @@ fun SparkDarkTextField(
     var isFocused by remember { mutableStateOf(false) }
 
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) colors.accentPrimary else colors.borderSubtle,
+        targetValue = if (isFocused) colors.accentPrimary else unfocusedBorderColor,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
         label = "textFieldBorder",
     )
@@ -167,7 +169,7 @@ fun SparkDarkTextField(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(shape)
-            .background(colors.surfaceElevated)
+            .background(containerColor)
             .border(width = 1.5.dp, color = borderColor, shape = shape)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         contentAlignment = Alignment.CenterStart,
@@ -290,8 +292,9 @@ fun SparkUnderlineTextField(
 }
 
 /**
- * Borderless matte pill selector (`#171826` resting surface) where the selected pill flips to
- * solid crisp white (`ctaPrimaryBg` `#F5F6FA`) with dark ink (`bgCanvas` `#0B0B14`) text.
+ * Matte pill selector (`#171826` resting surface) where the selected pill uses Spark's brand
+ * Lavender treatment (`accentPrimary` at 15% alpha fill + crisp `1.5.dp` `accentPrimary` border +
+ * `textPrimary` label), reserving solid white strictly for primary CTA buttons.
  */
 @Composable
 fun <T> SparkMattePillSelector(
@@ -316,12 +319,17 @@ fun <T> SparkMattePillSelector(
         options.forEach { option ->
             val isSelected = option.value == selected
             val chipBg by animateColorAsState(
-                targetValue = if (isSelected) colors.ctaPrimaryBg else MatteSelectorSurface,
+                targetValue = if (isSelected) colors.accentPrimary.copy(alpha = 0.15f) else MatteSelectorSurface,
                 animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
                 label = "mattePillBg",
             )
+            val chipBorder by animateColorAsState(
+                targetValue = if (isSelected) colors.accentPrimary else Color.Transparent,
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
+                label = "mattePillBorder",
+            )
             val textColor by animateColorAsState(
-                targetValue = if (isSelected) colors.bgCanvas else colors.textSecondary,
+                targetValue = if (isSelected) colors.textPrimary else colors.textSecondary,
                 animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
                 label = "mattePillText",
             )
@@ -332,6 +340,7 @@ fun <T> SparkMattePillSelector(
                     .height(42.dp)
                     .clip(pillShape)
                     .background(chipBg)
+                    .border(width = 1.5.dp, color = chipBorder, shape = pillShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

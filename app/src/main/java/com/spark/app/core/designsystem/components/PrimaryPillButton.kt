@@ -1,5 +1,6 @@
 package com.spark.app.core.designsystem.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -30,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -47,11 +47,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.spark.app.core.designsystem.SparkTheme
 
+private val DisabledCtaContainer = Color(0xFF191B2B)
+private val DisabledCtaLip = Color(0xFF232538)
+private val DisabledCtaText = Color(0xFF5E637D)
+
 /**
  * High-contrast primary pill CTA button with a 4dp solid lip and 3dp tactile press physics.
  *
  * When [isLoading] is true, taps are blocked while keeping the button crisp at full `1f` opacity
  * with a built-in Compose Foundation loading spinner.
+ * When `!enabled && !isLoading`, renders a genuinely dark, muted disabled surface (`#191B2B` fill,
+ * `#232538` bottom lip, `#5E637D` text at `1f` opacity) so it never looks washed-out or clickable.
  */
 @Composable
 fun PrimaryPillButton(
@@ -73,6 +79,7 @@ fun PrimaryPillButton(
     val view = LocalView.current
 
     val isInteractive = enabled && !isLoading
+    val isDisabled = !enabled && !isLoading
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed = rememberTactilePressedState(
         interactionSource = interactionSource,
@@ -84,6 +91,21 @@ fun PrimaryPillButton(
         animationSpec = spring(dampingRatio = 0.65f, stiffness = 700f),
         label = "primaryPillPressOffset",
     )
+    val resolvedContainerColor by animateColorAsState(
+        targetValue = if (isDisabled) DisabledCtaContainer else containerColor,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 650f),
+        label = "primaryPillContainerColor",
+    )
+    val resolvedLipColor by animateColorAsState(
+        targetValue = if (isDisabled) DisabledCtaLip else lipColor,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 650f),
+        label = "primaryPillLipColor",
+    )
+    val resolvedContentColor by animateColorAsState(
+        targetValue = if (isDisabled) DisabledCtaText else contentColor,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 650f),
+        label = "primaryPillContentColor",
+    )
 
     val pillShape = RoundedCornerShape(radii.pill)
     val lipHeight = spacing.tactileLipHeight
@@ -91,7 +113,6 @@ fun PrimaryPillButton(
     Box(
         modifier = modifier
             .height(56.dp)
-            .alpha(if (enabled || isLoading) 1f else 0.5f)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -107,7 +128,7 @@ fun PrimaryPillButton(
                 val faceHeight = (size.height - lipPx).coerceAtLeast(0f)
                 val pillRadius = faceHeight / 2f
                 drawRoundRect(
-                    color = lipColor,
+                    color = resolvedLipColor,
                     topLeft = Offset(0f, lipPx),
                     size = Size(size.width, faceHeight),
                     cornerRadius = CornerRadius(pillRadius, pillRadius),
@@ -120,7 +141,7 @@ fun PrimaryPillButton(
                 .fillMaxSize()
                 .offset { IntOffset(x = 0, y = pressOffset.roundToPx()) }
                 .clip(pillShape)
-                .background(containerColor)
+                .background(resolvedContainerColor)
                 .padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
@@ -130,7 +151,7 @@ fun PrimaryPillButton(
                     modifier = Modifier.size(20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    SparkInlineSpinner(color = contentColor, size = 18.dp)
+                    SparkInlineSpinner(color = resolvedContentColor, size = 18.dp)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
             } else if (leadingIcon != null) {
@@ -145,7 +166,7 @@ fun PrimaryPillButton(
 
             BasicText(
                 text = text,
-                style = typography.ctaLabel.copy(color = contentColor),
+                style = typography.ctaLabel.copy(color = resolvedContentColor),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -186,6 +207,7 @@ fun CompactPrimaryPillButton(
     val view = LocalView.current
 
     val isInteractive = enabled && !isLoading
+    val isDisabled = !enabled && !isLoading
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed = rememberTactilePressedState(
         interactionSource = interactionSource,
@@ -199,13 +221,27 @@ fun CompactPrimaryPillButton(
         animationSpec = spring(dampingRatio = 0.65f, stiffness = 700f),
         label = "compactPillPressOffset",
     )
+    val resolvedContainerColor by animateColorAsState(
+        targetValue = if (isDisabled) DisabledCtaContainer else containerColor,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 650f),
+        label = "compactPillContainerColor",
+    )
+    val resolvedLipColor by animateColorAsState(
+        targetValue = if (isDisabled) DisabledCtaLip else lipColor,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 650f),
+        label = "compactPillLipColor",
+    )
+    val resolvedContentColor by animateColorAsState(
+        targetValue = if (isDisabled) DisabledCtaText else contentColor,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 650f),
+        label = "compactPillContentColor",
+    )
 
     val pillShape = RoundedCornerShape(radii.pill)
 
     Box(
         modifier = modifier
             .height(38.dp)
-            .alpha(if (enabled || isLoading) 1f else 0.5f)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -221,7 +257,7 @@ fun CompactPrimaryPillButton(
                 val faceHeight = (size.height - lipPx).coerceAtLeast(0f)
                 val pillRadius = faceHeight / 2f
                 drawRoundRect(
-                    color = lipColor,
+                    color = resolvedLipColor,
                     topLeft = Offset(0f, lipPx),
                     size = Size(size.width, faceHeight),
                     cornerRadius = CornerRadius(pillRadius, pillRadius),
@@ -234,7 +270,7 @@ fun CompactPrimaryPillButton(
                 .fillMaxHeight()
                 .offset { IntOffset(x = 0, y = pressOffset.roundToPx()) }
                 .clip(pillShape)
-                .background(containerColor)
+                .background(resolvedContainerColor)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
@@ -244,7 +280,7 @@ fun CompactPrimaryPillButton(
                     modifier = Modifier.size(16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    SparkInlineSpinner(color = contentColor, size = 14.dp, strokeWidth = 2.dp)
+                    SparkInlineSpinner(color = resolvedContentColor, size = 14.dp, strokeWidth = 2.dp)
                 }
                 Spacer(modifier = Modifier.width(6.dp))
             } else if (leadingIcon != null) {
@@ -259,7 +295,7 @@ fun CompactPrimaryPillButton(
 
             BasicText(
                 text = text,
-                style = typography.compactCtaLabel.copy(color = contentColor),
+                style = typography.compactCtaLabel.copy(color = resolvedContentColor),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
