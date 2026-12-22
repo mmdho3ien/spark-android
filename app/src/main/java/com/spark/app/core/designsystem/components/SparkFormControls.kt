@@ -209,3 +209,151 @@ fun SparkDarkTextField(
         )
     }
 }
+
+private val MatteSelectorSurface = Color(0xFF171826)
+
+/**
+ * Clean borderless bottom-underlined title input (`18.sp` Medium) for craft-focused bottom sheets.
+ * Displays a subtle bottom hairline that smoothly transitions to [SparkTheme.colors.accentPrimary] on focus.
+ */
+@Composable
+fun SparkUnderlineTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    onDone: (() -> Unit)? = null,
+) {
+    val colors = SparkTheme.colors
+    val typography = SparkTheme.typography
+    var isFocused by remember { mutableStateOf(false) }
+
+    val underlineColor by animateColorAsState(
+        targetValue = if (isFocused) colors.accentPrimary else colors.borderSubtle,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
+        label = "underlineFieldColor",
+    )
+
+    androidx.compose.foundation.layout.Column(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(vertical = 10.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (value.isEmpty()) {
+                BasicText(
+                    text = placeholder,
+                    style = typography.titleMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                        color = colors.textMuted,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = typography.titleMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    color = colors.textPrimary,
+                ),
+                cursorBrush = SolidColor(colors.accentPrimary),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { onDone?.invoke() },
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { isFocused = it.isFocused },
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isFocused) 1.5.dp else 1.dp)
+                .background(underlineColor),
+        )
+    }
+}
+
+/**
+ * Borderless matte pill selector (`#171826` resting surface) where the selected pill flips to
+ * solid crisp white (`ctaPrimaryBg` `#F5F6FA`) with dark ink (`bgCanvas` `#0B0B14`) text.
+ */
+@Composable
+fun <T> SparkMattePillSelector(
+    options: List<SegmentedOption<T>>,
+    selected: T,
+    onSelected: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SparkTheme.colors
+    val typography = SparkTheme.typography
+    val radii = SparkTheme.radii
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
+
+    val pillShape = RoundedCornerShape(radii.pill)
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEach { option ->
+            val isSelected = option.value == selected
+            val chipBg by animateColorAsState(
+                targetValue = if (isSelected) colors.ctaPrimaryBg else MatteSelectorSurface,
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
+                label = "mattePillBg",
+            )
+            val textColor by animateColorAsState(
+                targetValue = if (isSelected) colors.bgCanvas else colors.textSecondary,
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = 550f),
+                label = "mattePillText",
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .clip(pillShape)
+                    .background(chipBg)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.RadioButton,
+                    ) {
+                        feedback.performLightClick(view)
+                        onSelected(option.value)
+                    }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = option.label,
+                    style = typography.bodyMedium.copy(
+                        fontSize = 14.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = textColor,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

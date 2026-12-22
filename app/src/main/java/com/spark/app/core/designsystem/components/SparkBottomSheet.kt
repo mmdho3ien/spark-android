@@ -42,6 +42,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -94,21 +96,32 @@ internal class SparkSheetEntry(
 }
 
 /**
- * State holder for the root in-window [SparkSheetOverlayHost].
+ * Stack-backed state holder for the root in-window [SparkSheetOverlayHost].
+ *
+ * Maintains a LIFO stack of registered [SparkSheetEntry] instances so stacked or rapidly
+ * transitioning sheets never overwrite an underlying sheet or leave an orphaned overlay.
  */
 @Stable
 class SparkSheetHostState {
-    internal var activeEntry by mutableStateOf<SparkSheetEntry?>(null)
-        private set
+    private val entries = mutableStateListOf<SparkSheetEntry>()
+
+    internal val activeEntry: SparkSheetEntry?
+        get() = entries.lastOrNull()
+
+    internal val entryCount: Int
+        get() = entries.size
 
     internal fun show(entry: SparkSheetEntry) {
-        activeEntry = entry
+        entries.removeAll { it.id == entry.id }
+        entries.add(entry)
     }
 
     internal fun dismiss(id: Long) {
-        if (activeEntry?.id == id) {
-            activeEntry = null
-        }
+        entries.removeAll { it.id == id }
+    }
+
+    internal fun clear() {
+        entries.clear()
     }
 }
 
@@ -254,33 +267,41 @@ private fun SparkSheetOverlayLayer(
 
         val entry = renderedEntry ?: return@AnimatedVisibility
 
+        val scrimClickModifier = if (activeEntry != null) {
+            Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { hostState.activeEntry?.onDismiss?.invoke() },
+            )
+        } else {
+            Modifier
+        }
+
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.bgCanvas.copy(alpha = 0.76f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { hostState.activeEntry?.onDismiss?.invoke() },
-                ),
+                .then(scrimClickModifier),
             contentAlignment = Alignment.BottomCenter,
         ) {
             val maxSheetHeight = maxHeight * entry.maxHeightFraction
 
-            SparkBottomSheetCard(
-                entry = entry,
-                maxSheetHeight = maxSheetHeight,
-                modifier = Modifier.animateEnterExit(
-                    enter = slideInVertically(
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 460f),
-                        initialOffsetY = { fullHeight -> fullHeight },
+            key(entry.id) {
+                SparkBottomSheetCard(
+                    entry = entry,
+                    maxSheetHeight = maxSheetHeight,
+                    modifier = Modifier.animateEnterExit(
+                        enter = slideInVertically(
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 460f),
+                            initialOffsetY = { fullHeight -> fullHeight },
+                        ),
+                        exit = slideOutVertically(
+                            animationSpec = tween(durationMillis = 180),
+                            targetOffsetY = { fullHeight -> fullHeight },
+                        ),
                     ),
-                    exit = slideOutVertically(
-                        animationSpec = tween(durationMillis = 180),
-                        targetOffsetY = { fullHeight -> fullHeight },
-                    ),
-                ),
-            )
+                )
+            }
         }
     }
 }

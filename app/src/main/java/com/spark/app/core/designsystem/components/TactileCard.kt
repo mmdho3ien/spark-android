@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import com.spark.app.core.designsystem.SparkTheme
 
@@ -57,6 +58,7 @@ fun TactileCard(
         else -> SparkTheme.colors.borderSubtle
     },
     lipColor: Color = if (selected) SparkTheme.colors.accentPrimaryDark else SparkTheme.colors.borderTactile,
+    lipHeight: Dp = SparkTheme.spacing.tactileLipHeight,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val spacing = SparkTheme.spacing
@@ -120,8 +122,6 @@ fun TactileCard(
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
         label = "tactileCardLipColor",
     )
-
-    val lipHeight = spacing.tactileLipHeight
 
     Box(
         modifier = modifier

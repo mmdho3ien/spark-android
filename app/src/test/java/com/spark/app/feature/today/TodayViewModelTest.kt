@@ -585,6 +585,75 @@ class TodayViewModelTest {
 
         job.cancel()
     }
+
+    @Test
+    fun `deleting routine from manager or editor keeps subsequent manager, editor, and tile taps responsive`() = runTest(testDispatcher) {
+        val routineA = Routine(
+            id = "r-1",
+            title = "Drink water",
+            slot = RoutineSlot.MORNING,
+            mode = RoutineMode.CHECK,
+            targetCount = 1,
+        )
+        val routineB = Routine(
+            id = "r-2",
+            title = "Evening read",
+            slot = RoutineSlot.NIGHT,
+            mode = RoutineMode.CHECK,
+            targetCount = 1,
+        )
+        routineRepo.setRoutines(listOf(routineA, routineB))
+
+        val vm = createViewModel()
+        val job = launch { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        // 1. Open Routine Manager and delete routineA from list view
+        vm.openRoutineManager()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showRoutineManagerSheet)
+        assertNull(vm.uiState.value.routineEditor)
+
+        vm.deleteRoutine(routineA.id)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showRoutineManagerSheet)
+        assertNull(vm.uiState.value.routineEditor)
+        assertEquals(listOf("r-2"), vm.uiState.value.allRoutines.map { it.id })
+
+        // 2. Dismiss manager and tap remaining routine tile on TodayScreen
+        vm.dismissRoutineManager()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.showRoutineManagerSheet)
+
+        val remaining = vm.uiState.value.allRoutines.single()
+        vm.onRoutineTap(remaining)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.allRoutines.single().isCompletedToday)
+
+        // 3. Re-open manager, open editor on remaining routine, and delete from editor
+        vm.openRoutineManager()
+        vm.startEditRoutine(vm.uiState.value.allRoutines.single())
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showRoutineManagerSheet)
+        assertEquals("r-2", vm.uiState.value.routineEditor?.editingRoutineId)
+
+        vm.deleteRoutine("r-2")
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showRoutineManagerSheet)
+        assertNull(vm.uiState.value.routineEditor)
+        assertTrue(vm.uiState.value.allRoutines.isEmpty())
+
+        // 4. Create a fresh routine immediately after deleting all routines
+        vm.startNewRoutine()
+        vm.updateRoutineEditorTitle("Stretch")
+        vm.saveRoutine()
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.allRoutines.size)
+        assertEquals("Stretch", vm.uiState.value.allRoutines.single().title)
+        assertNull(vm.uiState.value.routineEditor)
+
+        job.cancel()
+    }
 }
 
 // region Lightweight In-Memory Fakes

@@ -358,25 +358,28 @@ fun ClockIcon(
 }
 
 /**
- * Faceted Hexagonal Rank badge drawn directly on Compose [Canvas] for the Today hero.
+ * Jewel-crafted faceted Hexagonal Rank crest drawn directly on Compose [Canvas] for the Today hero.
+ *
+ * Layered construction:
+ * 1. Soft ambient lavender radial glow behind the crest
+ * 2. Outer metallic lavender gradient bezel (`#D2C2FF → #9C7CFF → #5B3AC4`)
+ * 3. Deep violet faceted interior (`#2E2261 → #141129`)
+ * 4. Translucent top-half white specular facet sheen + subtle inner bevel
+ * 5. Heavy condensed `30.sp` ExtraBold rank numeral
  */
 @Composable
 fun TodayHexagonalRankBadge(
     rank: Int,
     modifier: Modifier = Modifier,
-    size: Dp = 66.dp,
+    size: Dp = 74.dp,
 ) {
     val colors = SparkTheme.colors
-    val accent = when {
-        rank >= 8 -> colors.semanticMastery
-        rank >= 4 -> colors.semanticXp
-        else -> colors.accentPrimary
-    }
-    val highlight = when {
-        rank >= 8 -> colors.accentPrimaryGlow
-        rank >= 4 -> colors.textPrimary
-        else -> colors.accentPrimaryGlow
-    }
+    val ambientGlowColor = Color(0xFF9C7CFF)
+    val bezelTop = Color(0xFFD2C2FF)
+    val bezelMid = Color(0xFF9C7CFF)
+    val bezelBottom = Color(0xFF5B3AC4)
+    val interiorTop = Color(0xFF2E2261)
+    val interiorBottom = Color(0xFF141129)
 
     Box(
         modifier = modifier.size(size),
@@ -385,8 +388,10 @@ fun TodayHexagonalRankBadge(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cx = this.size.width / 2f
             val cy = this.size.height / 2f
-            val outerR = minOf(this.size.width, this.size.height) * 0.46f
-            val innerR = outerR * 0.82f
+            val minDim = minOf(this.size.width, this.size.height)
+            val outerR = minDim * 0.44f
+            val innerR = outerR * 0.84f
+            val bevelR = outerR * 0.78f
 
             fun hexPath(radius: Float): Path = Path().apply {
                 for (i in 0 until 6) {
@@ -398,58 +403,101 @@ fun TodayHexagonalRankBadge(
                 close()
             }
 
+            // 1. Soft ambient lavender radial glow behind the jewel
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        ambientGlowColor.copy(alpha = 0.28f),
+                        ambientGlowColor.copy(alpha = 0.08f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(cx, cy),
+                    radius = minDim * 0.54f,
+                ),
+                radius = minDim * 0.54f,
+                center = Offset(cx, cy),
+            )
+
             val outerHex = hexPath(outerR)
             val innerHex = hexPath(innerR)
+            val bevelHex = hexPath(bevelR)
 
-            // Base metallic dark gradient
+            // 2. Outer metallic lavender gradient shell
             drawPath(
                 path = outerHex,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        colors.surfaceFeatured,
-                        colors.surfaceTactile,
-                    ),
+                brush = Brush.linearGradient(
+                    colors = listOf(bezelTop, bezelMid, bezelBottom),
+                    start = Offset(cx, cy - outerR),
+                    end = Offset(cx, cy + outerR),
                 ),
             )
 
-            // Upper-half faceted sheen
+            // 3. Deep violet interior gem face
+            drawPath(
+                path = innerHex,
+                brush = Brush.verticalGradient(
+                    colors = listOf(interiorTop, interiorBottom),
+                    startY = cy - innerR,
+                    endY = cy + innerR,
+                ),
+            )
+
+            // 4. Translucent top-half white specular facet sheen
+            val topAngle = -PI / 2.0
+            val leftAngle = -PI / 2.0 - PI / 3.0
+            val rightAngle = -PI / 2.0 + PI / 3.0
             val sheenPath = Path().apply {
-                val topAngle = -PI / 2.0
-                val leftAngle = -PI / 2.0 - PI / 3.0
-                val rightAngle = -PI / 2.0 + PI / 3.0
-                moveTo(cx + (outerR * cos(topAngle)).toFloat(), cy + (outerR * sin(topAngle)).toFloat())
-                lineTo(cx + (outerR * cos(rightAngle)).toFloat(), cy + (outerR * sin(rightAngle)).toFloat())
-                lineTo(cx, cy + outerR * 0.05f)
-                lineTo(cx + (outerR * cos(leftAngle)).toFloat(), cy + (outerR * sin(leftAngle)).toFloat())
+                moveTo(cx + (innerR * cos(topAngle)).toFloat(), cy + (innerR * sin(topAngle)).toFloat())
+                lineTo(cx + (innerR * cos(rightAngle)).toFloat(), cy + (innerR * sin(rightAngle)).toFloat())
+                lineTo(cx, cy + innerR * 0.04f)
+                lineTo(cx + (innerR * cos(leftAngle)).toFloat(), cy + (innerR * sin(leftAngle)).toFloat())
                 close()
             }
             drawPath(
                 path = sheenPath,
-                color = highlight.copy(alpha = 0.18f),
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.24f),
+                        Color.White.copy(alpha = 0.05f),
+                    ),
+                    startY = cy - innerR,
+                    endY = cy + innerR * 0.04f,
+                ),
             )
 
-            // Crisp outer border & inner bevel
+            // Subtle crisp inner facet rim & outer metallic highlight edge
             drawPath(
-                path = outerHex,
-                color = accent,
-                style = Stroke(width = 2.4.dp.toPx(), join = StrokeJoin.Round),
+                path = bevelHex,
+                color = Color.White.copy(alpha = 0.14f),
+                style = Stroke(width = 0.9.dp.toPx(), join = StrokeJoin.Round),
             )
             drawPath(
-                path = innerHex,
-                color = highlight.copy(alpha = 0.30f),
-                style = Stroke(width = 1.dp.toPx(), join = StrokeJoin.Round),
+                path = outerHex,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.42f),
+                        bezelMid.copy(alpha = 0.35f),
+                        bezelBottom.copy(alpha = 0.65f),
+                    ),
+                    startY = cy - outerR,
+                    endY = cy + outerR,
+                ),
+                style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round),
             )
         }
 
-        val digitSize = if (rank >= 10) (size.value * 0.32f).sp else (size.value * 0.38f).sp
+        val scaleFactor = size.value / 74f
+        val digitSize = ((if (rank >= 10) 26f else 30f) * scaleFactor).sp
         BasicText(
             text = "$rank",
             style = SparkTheme.typography.displayMedium.copy(
                 fontFamily = FontDisplay,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                 fontSize = digitSize,
-                lineHeight = digitSize * 1.15f,
+                lineHeight = digitSize * 1.08f,
                 color = colors.textPrimary,
             ),
+            maxLines = 1,
         )
     }
 }

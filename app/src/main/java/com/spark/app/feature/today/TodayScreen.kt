@@ -21,7 +21,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -50,9 +50,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,7 +74,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.FontDisplay
 import com.spark.app.core.designsystem.SparkColors
 import com.spark.app.core.designsystem.SparkTheme
-import com.spark.app.core.designsystem.components.CompactPrimaryPillButton
 import com.spark.app.core.designsystem.components.SparkEmptyState
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
@@ -484,9 +486,9 @@ private fun TodayMilestoneBanner(
 
 /**
  * Central Rank Hero:
- * - Centered `66.dp` faceted Hexagonal Rank Badge
- * - Bold `26.sp` Bricolage Grotesque Rank title + crisp tabular XP readout
- * - Architectural flat pill progress bar (`~82%` width, `11.dp` height, quarter ticks, solid Lavender fill)
+ * - Centered `74.dp` Jewel-Crafted Hexagonal Rank Crest
+ * - Bold condensed `30.sp` Bricolage Grotesque Rank title + calm tabular XP readout
+ * - Chunky `15.dp`-tall glossy Lavender pill progress bar (`maxWidth = 296.dp`) with `3.dp` top specular highlight
  */
 @Composable
 private fun CentralRankHeroSection(
@@ -505,7 +507,7 @@ private fun CentralRankHeroSection(
     ) {
         TodayHexagonalRankBadge(
             rank = rankInfo.rank,
-            size = 66.dp,
+            size = 74.dp,
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -515,8 +517,8 @@ private fun CentralRankHeroSection(
             style = typography.displayMedium.copy(
                 fontFamily = FontDisplay,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 26.sp,
-                lineHeight = 30.sp,
+                fontSize = 30.sp,
+                lineHeight = 34.sp,
                 letterSpacing = (-0.02).em,
                 color = colors.textPrimary,
             ),
@@ -528,10 +530,7 @@ private fun CentralRankHeroSection(
 
         BasicText(
             text = "$xpIntoRank / $rankSpan XP",
-            style = typography.bodyMedium.tabular().copy(
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold,
+            style = typography.bodySmall.tabular().copy(
                 color = colors.textSecondary,
             ),
             maxLines = 1,
@@ -539,23 +538,29 @@ private fun CentralRankHeroSection(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        ArchitecturalRankProgressBar(
+        ChunkyGlossyRankProgressBar(
             progress = rankInfo.progressFraction,
-            modifier = Modifier.fillMaxWidth(0.82f),
+            modifier = Modifier
+                .widthIn(max = 296.dp)
+                .fillMaxWidth(),
         )
     }
 }
 
+private val RankBarTrackBg = Color(0xFF1E2030)
+private val RankBarFillTop = Color(0xFFA98BFF)
+private val RankBarFillBottom = Color(0xFF8C67FF)
+
 /**
- * Refined, architectural flat pill progress bar (`11.dp` tall) on `#232436` track with
- * sharp solid `#9C7CFF` spring fill and subtle quarter-segment hairlines — zero neon orb.
+ * Chunky `15.dp`-tall glossy pill progress bar (`maxWidth = 296.dp`, `#1E2030` track) with
+ * solid vertical Lavender gradient fill (`#A98BFF → #8C67FF`) and a crisp `3.dp` top inner
+ * specular highlight (`Color.White.copy(alpha = 0.30f)`) — zero tick marks, zero glowing orb.
  */
 @Composable
-private fun ArchitecturalRankProgressBar(
+private fun ChunkyGlossyRankProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
 ) {
-    val colors = SparkTheme.colors
     val pillShape = RoundedCornerShape(SparkTheme.radii.pill)
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
@@ -565,10 +570,9 @@ private fun ArchitecturalRankProgressBar(
 
     Box(
         modifier = modifier
-            .height(11.dp)
+            .height(15.dp)
             .clip(pillShape)
-            .background(colors.trackBg)
-            .border(width = 1.dp, color = colors.borderSubtle, shape = pillShape),
+            .background(RankBarTrackBg),
     ) {
         if (animatedProgress > 0.004f) {
             Box(
@@ -576,21 +580,21 @@ private fun ArchitecturalRankProgressBar(
                     .fillMaxHeight()
                     .fillMaxWidth(fraction = animatedProgress)
                     .clip(pillShape)
-                    .background(colors.accentPrimary),
-            )
-        }
-
-        // Subtle crisp architectural quarter-segment ticks
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val tickColor = colors.bgCanvas.copy(alpha = 0.42f)
-            val tickWidth = 1.dp.toPx()
-            listOf(0.25f, 0.50f, 0.75f).forEach { fraction ->
-                val x = size.width * fraction
-                drawLine(
-                    color = tickColor,
-                    start = Offset(x, 0f),
-                    end = Offset(x, size.height),
-                    strokeWidth = tickWidth,
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(RankBarFillTop, RankBarFillBottom),
+                        ),
+                    ),
+            ) {
+                // Crisp 3.dp top inner specular highlight
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .height(3.dp)
+                        .clip(pillShape)
+                        .background(Color.White.copy(alpha = 0.30f)),
                 )
             }
         }
@@ -798,6 +802,58 @@ private val DEFAULT_RANK_INFO = RankInfo(
     xpToNextRank = 500L,
 )
 
+private val CalmSectionPillBg = Color(0xFF1C1D2E)
+private val MatteChipBg = Color(0xFF171826)
+private val CalmCardBorder = Color(0xFF222436)
+private val CalmCardLip = Color(0xFF191B2C)
+private val NoiseTitleColor = Color(0xFFB6B9CE)
+
+@Composable
+private fun CalmSectionPillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    val colors = SparkTheme.colors
+    val typography = SparkTheme.typography
+    val radii = SparkTheme.radii
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
+
+    Row(
+        modifier = modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(radii.pill))
+            .background(CalmSectionPillBg)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+            ) {
+                feedback.performLightClick(view)
+                onClick()
+            }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+    ) {
+        if (leadingIcon != null) {
+            leadingIcon()
+        }
+        BasicText(
+            text = text,
+            style = typography.bodySmall.copy(
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary,
+            ),
+            maxLines = 1,
+        )
+    }
+}
+
 @Composable
 private fun RoutinesHorizontalRailSection(
     routines: List<Routine>,
@@ -834,7 +890,7 @@ private fun RoutinesHorizontalRailSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Section header: prominent 25sp ExtraBold title + CompactPrimaryPillButton("Manage")
+        // Section header: prominent 25sp ExtraBold title + calm matte Manage pill
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -854,13 +910,13 @@ private fun RoutinesHorizontalRailSection(
                 ),
             )
 
-            CompactPrimaryPillButton(
+            CalmSectionPillButton(
                 text = "Manage",
                 onClick = onManageClick,
             )
         }
 
-        // Subtle Morning · Day · Night slot filter chips
+        // Borderless matte Morning · Day · Night slot filter chips (active = crisp white)
         if (routines.isNotEmpty()) {
             Row(
                 modifier = Modifier
@@ -873,41 +929,46 @@ private fun RoutinesHorizontalRailSection(
                     val hasItems = slot in populatedSlots
                     val isSelected = effectiveSelectedSlot == slot
                     val chipShape = RoundedCornerShape(radii.pill)
+                    val chipBg by animateColorAsState(
+                        targetValue = when {
+                            isSelected -> colors.ctaPrimaryBg
+                            hasItems -> MatteChipBg
+                            else -> MatteChipBg.copy(alpha = 0.45f)
+                        },
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+                        label = "routineFilterChipBg",
+                    )
+                    val chipTextColor by animateColorAsState(
+                        targetValue = when {
+                            isSelected -> colors.bgCanvas
+                            hasItems -> colors.textSecondary
+                            else -> colors.textMuted
+                        },
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+                        label = "routineFilterChipText",
+                    )
+
                     Box(
                         modifier = Modifier
                             .clip(chipShape)
-                            .background(
-                                when {
-                                    isSelected -> colors.surfaceFeatured
-                                    hasItems -> colors.surfaceElevated
-                                    else -> Color.Transparent
-                                },
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = when {
-                                    isSelected -> colors.accentPrimary
-                                    hasItems -> colors.borderSubtle
-                                    else -> colors.borderSubtle.copy(alpha = 0.5f)
-                                },
-                                shape = chipShape,
-                            )
-                            .clickable(enabled = hasItems, role = Role.Button) {
+                            .background(chipBg)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                enabled = hasItems,
+                                role = Role.Button,
+                            ) {
                                 feedback.performLightClick(view)
                                 selectedSlot = if (isSelected) null else slot
                             }
-                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                            .padding(horizontal = 13.dp, vertical = 6.dp),
                     ) {
                         BasicText(
                             text = slot.displayLabel(),
                             style = typography.bodySmall.copy(
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = when {
-                                    isSelected -> colors.accentPrimaryGlow
-                                    hasItems -> colors.textSecondary
-                                    else -> colors.textMuted
-                                },
+                                color = chipTextColor,
                             ),
                         )
                     }
@@ -915,7 +976,7 @@ private fun RoutinesHorizontalRailSection(
             }
         }
 
-        // Edge-to-edge Horizontal Tactile Routine Rail (minimal 118×118dp tiles)
+        // Edge-to-edge Horizontal Tactile Routine Rail (minimal 116×116dp tiles)
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = spacing.screenHorizontal),
@@ -943,7 +1004,7 @@ private fun RoutinesHorizontalRailSection(
     }
 }
 
-private val ROUTINE_TILE_SIZE = 118.dp
+private val ROUTINE_TILE_SIZE = 116.dp
 
 @Composable
 private fun RoutineRailTile(
@@ -955,13 +1016,18 @@ private fun RoutineRailTile(
     val radii = SparkTheme.radii
 
     val isDone = routine.isCompletedToday
+    val containerColor by animateColorAsState(
+        targetValue = if (isDone) Color(0xFF0E1B1A) else colors.surfaceTactile,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+        label = "routineTileContainer",
+    )
     val borderColor by animateColorAsState(
-        targetValue = if (isDone) colors.semanticMastery.copy(alpha = 0.55f) else colors.borderTactile,
+        targetValue = if (isDone) colors.semanticMastery.copy(alpha = 0.42f) else CalmCardBorder,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
         label = "routineTileBorder",
     )
     val lipColor by animateColorAsState(
-        targetValue = if (isDone) colors.semanticMastery.copy(alpha = 0.30f) else colors.borderTactile,
+        targetValue = if (isDone) colors.semanticMastery.copy(alpha = 0.24f) else CalmCardLip,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
         label = "routineTileLip",
     )
@@ -974,9 +1040,10 @@ private fun RoutineRailTile(
         enabled = !isDone,
         onClick = onTap,
         contentPadding = PaddingValues(11.dp),
-        containerColor = colors.surfaceTactile,
+        containerColor = containerColor,
         borderColor = borderColor,
         lipColor = lipColor,
+        lipHeight = 3.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -1092,8 +1159,9 @@ private fun AddRoutineRailTile(
         variant = TactileCardVariant.Compact,
         onClick = onClick,
         containerColor = colors.surfaceTactile,
-        borderColor = colors.accentPrimary.copy(alpha = 0.55f),
-        lipColor = colors.accentPrimaryDark,
+        borderColor = CalmCardBorder,
+        lipColor = CalmCardLip,
+        lipHeight = 3.dp,
         contentPadding = PaddingValues(12.dp),
     ) {
         Column(
@@ -1104,11 +1172,10 @@ private fun AddRoutineRailTile(
                 modifier = Modifier
                     .size(30.dp)
                     .clip(CircleShape)
-                    .background(colors.surfaceFeatured)
-                    .border(1.5.dp, colors.accentPrimary, CircleShape),
+                    .background(CalmSectionPillBg),
                 contentAlignment = Alignment.Center,
             ) {
-                PlusIcon(tint = colors.accentPrimaryGlow, size = 14.dp)
+                PlusIcon(tint = colors.textPrimary, size = 14.dp)
             }
             BasicText(
                 text = "Add Routine",
@@ -1122,36 +1189,57 @@ private fun AddRoutineRailTile(
     }
 }
 
+/**
+ * Sleek `68.dp × 116.dp` dashed-border `+` tile at the trailing edge of the Routines rail.
+ */
 @Composable
 private fun CompactAddRoutineTile(
     onClick: () -> Unit,
 ) {
     val colors = SparkTheme.colors
+    val radii = SparkTheme.radii
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
+    val shape = RoundedCornerShape(radii.compactCard)
 
-    TactileCard(
+    Box(
         modifier = Modifier
-            .width(58.dp)
-            .height(ROUTINE_TILE_SIZE),
-        variant = TactileCardVariant.Compact,
-        onClick = onClick,
-        containerColor = colors.surfaceTactile,
-        borderColor = colors.borderSubtle,
-        lipColor = colors.borderSubtle,
-        contentPadding = PaddingValues(0.dp),
+            .width(68.dp)
+            .height(ROUTINE_TILE_SIZE)
+            .clip(shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+            ) {
+                feedback.performLightClick(view)
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
     ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = 1.5.dp.toPx()
+            val inset = strokePx / 2f
+            val cornerPx = radii.compactCard.toPx()
+            drawRoundRect(
+                color = colors.borderTactile,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - strokePx, size.height - strokePx),
+                cornerRadius = CornerRadius(cornerPx, cornerPx),
+                style = Stroke(
+                    width = strokePx,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f),
+                ),
+            )
+        }
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(CalmSectionPillBg),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceElevated),
-                contentAlignment = Alignment.Center,
-            ) {
-                PlusIcon(tint = colors.textSecondary, size = 15.dp)
-            }
+            PlusIcon(tint = colors.textSecondary, size = 15.dp)
         }
     }
 }
@@ -1199,10 +1287,10 @@ private fun TodayTasksSectionHeader(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        CompactPrimaryPillButton(
+        CalmSectionPillButton(
             text = "Add",
             onClick = onAddClick,
-            leadingIcon = { PlusIcon(tint = colors.ctaPrimaryText, size = 13.dp) },
+            leadingIcon = { PlusIcon(tint = colors.textPrimary, size = 13.dp) },
         )
     }
 }
@@ -1376,41 +1464,26 @@ private fun TodayTaskCard(
             modifier = Modifier.fillMaxWidth(),
             variant = TactileCardVariant.Compact,
             containerColor = colors.surfaceTactile,
-            borderColor = if (task.isCompleted) colors.borderSubtle else colors.accentPrimary.copy(alpha = 0.42f),
-            lipColor = if (task.isCompleted) colors.borderSubtle else colors.accentPrimaryDark.copy(alpha = 0.65f),
+            borderColor = if (task.isCompleted) colors.borderSubtle else CalmCardBorder,
+            lipColor = if (task.isCompleted) colors.borderSubtle else CalmCardLip,
+            lipHeight = 3.dp,
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
             onClick = onToggle,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Distinct Lavender vertical accent bar marking Signal priority
-                Box(
-                    modifier = Modifier
-                        .width(3.5.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(radii.pill))
-                        .background(if (task.isCompleted) colors.borderSubtle else colors.accentPrimary),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                TodayTaskCardInnerContent(
-                    task = task,
-                    isSignal = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            TodayTaskCardInnerContent(
+                task = task,
+                isSignal = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     } else {
-        // Quieter, understated Noise card surface
+        // Quieter, understated flat Noise card surface (no 3D bottom lip)
         val shape = RoundedCornerShape(radii.compactCard)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(colors.surfaceElevated.copy(alpha = if (task.isCompleted) 0.55f else 0.85f))
+                .background(colors.surfaceElevated.copy(alpha = if (task.isCompleted) 0.45f else 0.65f))
                 .border(1.dp, colors.borderSubtle, shape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -1447,7 +1520,7 @@ private fun TodayTaskCardInnerContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Tactile circular checkbox
+        // Tactile circular checkbox (subtle Lavender/source ring for Signal, muted ring for Noise)
         Box(
             modifier = Modifier
                 .size(24.dp)
@@ -1457,7 +1530,7 @@ private fun TodayTaskCardInnerContent(
                     width = 1.5.dp,
                     color = when {
                         task.isCompleted -> colors.semanticMastery
-                        isSignal -> sourceColor
+                        isSignal -> sourceColor.copy(alpha = 0.80f)
                         else -> colors.textMuted
                     },
                     shape = CircleShape,
@@ -1478,11 +1551,11 @@ private fun TodayTaskCardInnerContent(
                 text = task.title,
                 style = typography.titleMedium.copy(
                     fontSize = if (isSignal) 16.sp else 15.sp,
-                    fontWeight = if (isSignal) FontWeight.Bold else FontWeight.SemiBold,
+                    fontWeight = if (isSignal) FontWeight.Medium else FontWeight.Normal,
                     color = when {
                         task.isCompleted -> colors.textMuted
                         isSignal -> colors.textPrimary
-                        else -> colors.textSecondary
+                        else -> NoiseTitleColor
                     },
                     textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
                 ),

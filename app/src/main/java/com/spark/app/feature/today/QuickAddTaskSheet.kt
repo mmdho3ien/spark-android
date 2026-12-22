@@ -8,17 +8,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -40,21 +36,22 @@ import com.spark.app.core.designsystem.components.DrumWheelPicker
 import com.spark.app.core.designsystem.components.PrimaryPillButton
 import com.spark.app.core.designsystem.components.SegmentedOption
 import com.spark.app.core.designsystem.components.SparkBottomSheet
-import com.spark.app.core.designsystem.components.SparkDarkTextField
-import com.spark.app.core.designsystem.components.SparkSegmentedPillSelector
+import com.spark.app.core.designsystem.components.SparkMattePillSelector
+import com.spark.app.core.designsystem.components.SparkUnderlineTextField
 import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.model.TaskPriority
 import java.util.Locale
 
 private val MINUTE_STEPS = listOf(0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55)
+private val MatteCardBg = Color(0xFF171826)
 
 /**
- * Airy, craft-focused bottom sheet for adding a task:
- * 1. Generous title input ("What needs to get done?")
- * 2. Side-by-side Signal vs. Noise priority cards
- * 3. 3-option Date pill selector (Today | Tomorrow | Day After)
- * 4. Optional Time toggle (Anytime | Set time) with inline dual DrumWheelPicker
- * 5. Pinned full-width PrimaryPillButton("Add Task")
+ * Knowunity-grade bottom sheet for adding a task:
+ * 1. Slim drag handle + centered bold title (no close `×` button)
+ * 2. Borderless bottom-underlined title input (`18.sp` Medium)
+ * 3. Borderless matte Signal vs. Noise cards (active flips to crisp white with dark ink)
+ * 4. Borderless matte Date & Time pill selectors with inline dual DrumWheelPicker
+ * 5. Single pinned full-width white tactile [PrimaryPillButton]
  */
 @Composable
 fun QuickAddTaskSheet(
@@ -91,6 +88,7 @@ fun QuickAddTaskSheet(
     SparkBottomSheet(
         title = "New Task",
         onDismiss = onDismiss,
+        showCloseButton = false,
         bodySpacing = 18.dp,
         footer = {
             PrimaryPillButton(
@@ -101,8 +99,8 @@ fun QuickAddTaskSheet(
             )
         },
     ) {
-        // 1. Generous title input
-        SparkDarkTextField(
+        // 1. Borderless bottom-underlined title input
+        SparkUnderlineTextField(
             value = state.title,
             onValueChange = onTitleChange,
             placeholder = "What needs to get done?",
@@ -111,33 +109,29 @@ fun QuickAddTaskSheet(
             },
         )
 
-        // 2. Signal vs. Noise side-by-side priority cards
+        // 2. Borderless matte Signal vs. Noise side-by-side cards (active = crisp white)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            PriorityChoiceCard(
+            MatteChoiceCard(
                 title = "Signal",
                 subtitle = "Must finish today",
                 isSelected = state.priority == TaskPriority.SIGNAL,
-                accentColor = colors.accentPrimary,
-                selectedContainerColor = colors.surfaceFeatured,
                 onClick = { onPrioritySelected(TaskPriority.SIGNAL) },
                 modifier = Modifier.weight(1f),
             )
-            PriorityChoiceCard(
+            MatteChoiceCard(
                 title = "Noise",
                 subtitle = "Can wait / secondary",
                 isSelected = state.priority == TaskPriority.NOISE,
-                accentColor = colors.textSecondary,
-                selectedContainerColor = colors.surfaceElevated,
                 onClick = { onPrioritySelected(TaskPriority.NOISE) },
                 modifier = Modifier.weight(1f),
             )
         }
 
-        // 3. Date selector: Today | Tomorrow | Day After
-        SparkSegmentedPillSelector(
+        // 3. Borderless matte Date selector: Today | Tomorrow | Day After
+        SparkMattePillSelector(
             options = dayOptions,
             selected = state.scheduleDay,
             onSelected = onScheduleDaySelected,
@@ -148,7 +142,7 @@ fun QuickAddTaskSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SparkSegmentedPillSelector(
+            SparkMattePillSelector(
                 options = timeToggleOptions,
                 selected = state.hasScheduledTime,
                 onSelected = onHasTimeChanged,
@@ -170,8 +164,7 @@ fun QuickAddTaskSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(pickerShape)
-                        .background(colors.surfaceElevated)
-                        .border(1.dp, colors.borderSubtle, pickerShape)
+                        .background(MatteCardBg)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -188,7 +181,7 @@ fun QuickAddTaskSheet(
                         text = ":",
                         style = typography.displayMedium.tabular().copy(
                             fontFamily = FontDisplay,
-                            color = colors.accentPrimaryGlow,
+                            color = colors.textPrimary,
                         ),
                     )
                     DrumWheelPicker(
@@ -209,12 +202,10 @@ fun QuickAddTaskSheet(
 }
 
 @Composable
-private fun PriorityChoiceCard(
+internal fun MatteChoiceCard(
     title: String,
     subtitle: String,
     isSelected: Boolean,
-    accentColor: Color,
-    selectedContainerColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -225,25 +216,25 @@ private fun PriorityChoiceCard(
     val shape = RoundedCornerShape(SparkTheme.radii.compactCard)
 
     val containerBg by animateColorAsState(
-        targetValue = if (isSelected) selectedContainerColor else colors.surfaceTactile,
+        targetValue = if (isSelected) colors.ctaPrimaryBg else MatteCardBg,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
-        label = "priorityCardBg",
+        label = "matteChoiceBg",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (isSelected) accentColor else colors.borderSubtle,
+    val titleColor by animateColorAsState(
+        targetValue = if (isSelected) colors.bgCanvas else colors.textPrimary,
         animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
-        label = "priorityCardBorder",
+        label = "matteChoiceTitle",
+    )
+    val subtitleColor by animateColorAsState(
+        targetValue = if (isSelected) colors.bgCanvas.copy(alpha = 0.68f) else colors.textSecondary,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+        label = "matteChoiceSubtitle",
     )
 
     Column(
         modifier = modifier
             .clip(shape)
             .background(containerBg)
-            .border(
-                width = if (isSelected) 1.5.dp else 1.dp,
-                color = borderColor,
-                shape = shape,
-            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -255,33 +246,22 @@ private fun PriorityChoiceCard(
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) accentColor else colors.textMuted.copy(alpha = 0.5f)),
-            )
-            BasicText(
-                text = title,
-                style = typography.titleMedium.copy(
-                    fontFamily = FontDisplay,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
-                    color = if (isSelected) colors.textPrimary else colors.textSecondary,
-                ),
-                maxLines = 1,
-            )
-        }
+        BasicText(
+            text = title,
+            style = typography.titleMedium.copy(
+                fontFamily = FontDisplay,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                color = titleColor,
+            ),
+            maxLines = 1,
+        )
         BasicText(
             text = subtitle,
             style = typography.bodySmall.copy(
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                color = if (isSelected) colors.textSecondary else colors.textMuted,
+                color = subtitleColor,
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
