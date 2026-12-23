@@ -21,7 +21,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,7 +41,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,14 +60,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -78,9 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spark.app.core.designsystem.FontDisplay
 import com.spark.app.core.designsystem.SparkColors
 import com.spark.app.core.designsystem.SparkTheme
-import com.spark.app.core.designsystem.components.SegmentedOption
 import com.spark.app.core.designsystem.components.SparkEmptyState
-import com.spark.app.core.designsystem.components.SparkMattePillSelector
 import com.spark.app.core.designsystem.components.TactileCard
 import com.spark.app.core.designsystem.components.TactileCardVariant
 import com.spark.app.core.designsystem.tabular
@@ -809,6 +803,7 @@ private val DEFAULT_RANK_INFO = RankInfo(
 )
 
 private val CalmSectionPillBg = Color(0xFF1C1D2E)
+private val MatteChipBg = Color(0xFF171826)
 private val CalmCardBorder = Color(0xFF222436)
 private val CalmCardLip = Color(0xFF191B2C)
 private val NoiseTitleColor = Color(0xFFB6B9CE)
@@ -870,40 +865,26 @@ private fun RoutinesHorizontalRailSection(
     val colors = SparkTheme.colors
     val typography = SparkTheme.typography
     val spacing = SparkTheme.spacing
+    val radii = SparkTheme.radii
+    val feedback = SparkTheme.feedback
+    val view = LocalView.current
 
-    val slotOptions = remember {
-        RoutineSlot.entries.map { slot ->
-            SegmentedOption(value = slot, label = slot.displayLabel())
+    var selectedSlot by remember { mutableStateOf<RoutineSlot?>(null) }
+    val populatedSlots = remember(routines) { routines.map { it.slot }.toSet() }
+    val effectiveSelectedSlot = selectedSlot?.takeIf { it in populatedSlots }
+
+    val displayedRoutines = remember(routines, effectiveSelectedSlot) {
+        val base = if (effectiveSelectedSlot != null) {
+            routines.filter { it.slot == effectiveSelectedSlot }
+        } else {
+            routines
         }
+        base.sortedWith(
+            compareBy<Routine> { it.isCompletedToday }
+                .thenBy { it.slot.ordinal }
+                .thenBy { it.title.lowercase() },
+        )
     }
-
-    var selectedSlot by remember { mutableStateOf(RoutineSlot.MORNING) }
-    var hasAutoSelectedSlot by remember { mutableStateOf(false) }
-
-    LaunchedEffect(routines) {
-        if (!hasAutoSelectedSlot && routines.isNotEmpty()) {
-            hasAutoSelectedSlot = true
-            if (routines.none { it.slot == selectedSlot }) {
-                selectedSlot = RoutineSlot.entries.firstOrNull { slot ->
-                    routines.any { it.slot == slot }
-                } ?: RoutineSlot.MORNING
-            }
-        }
-    }
-
-    val displayedRoutines = remember(routines, selectedSlot) {
-        routines
-            .filter { it.slot == selectedSlot }
-            .sortedWith(
-                compareBy<Routine> { it.isCompletedToday }
-                    .thenBy { it.title.lowercase() },
-            )
-    }
-
-    // Size tiles relative to viewport width so 2 full cards + ~22% of the 3rd card peek in
-    // across standard 360–412dp phone widths, making horizontal scrolling immediately obvious.
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
-    val routineTileWidth = ((screenWidthDp - 40.dp) / 2.22f).coerceIn(132.dp, 168.dp)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -935,17 +916,67 @@ private fun RoutinesHorizontalRailSection(
             )
         }
 
-        // Unified single-slot Morning | Day | Night selector (exact same Lavender style as New Routine)
+        // Borderless matte Morning · Day · Night slot filter chips (active = crisp white)
         if (routines.isNotEmpty()) {
-            SparkMattePillSelector(
-                options = slotOptions,
-                selected = selectedSlot,
-                onSelected = { selectedSlot = it },
-                modifier = Modifier.padding(horizontal = spacing.screenHorizontal),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.screenHorizontal),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RoutineSlot.entries.forEach { slot ->
+                    val hasItems = slot in populatedSlots
+                    val isSelected = effectiveSelectedSlot == slot
+                    val chipShape = RoundedCornerShape(radii.pill)
+                    val chipBg by animateColorAsState(
+                        targetValue = when {
+                            isSelected -> colors.ctaPrimaryBg
+                            hasItems -> MatteChipBg
+                            else -> MatteChipBg.copy(alpha = 0.45f)
+                        },
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+                        label = "routineFilterChipBg",
+                    )
+                    val chipTextColor by animateColorAsState(
+                        targetValue = when {
+                            isSelected -> colors.bgCanvas
+                            hasItems -> colors.textSecondary
+                            else -> colors.textMuted
+                        },
+                        animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+                        label = "routineFilterChipText",
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .clip(chipShape)
+                            .background(chipBg)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                enabled = hasItems,
+                                role = Role.Button,
+                            ) {
+                                feedback.performLightClick(view)
+                                selectedSlot = if (isSelected) null else slot
+                            }
+                            .padding(horizontal = 13.dp, vertical = 6.dp),
+                    ) {
+                        BasicText(
+                            text = slot.displayLabel(),
+                            style = typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = chipTextColor,
+                            ),
+                        )
+                    }
+                }
+            }
         }
 
-        // Edge-to-edge Horizontal Tactile Routine Rail with ~20% scroll peek
+        // Edge-to-edge Horizontal Tactile Routine Rail (minimal 116×116dp tiles)
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = spacing.screenHorizontal),
@@ -953,10 +984,7 @@ private fun RoutinesHorizontalRailSection(
         ) {
             if (displayedRoutines.isEmpty()) {
                 item(key = "add_routine_tile") {
-                    AddRoutineRailTile(
-                        tileWidth = routineTileWidth,
-                        onClick = onAddRoutineClick,
-                    )
+                    AddRoutineRailTile(onClick = onAddRoutineClick)
                 }
             } else {
                 items(
@@ -965,7 +993,6 @@ private fun RoutinesHorizontalRailSection(
                 ) { routine ->
                     RoutineRailTile(
                         routine = routine,
-                        tileWidth = routineTileWidth,
                         onTap = { onRoutineTap(routine) },
                     )
                 }
@@ -977,12 +1004,11 @@ private fun RoutinesHorizontalRailSection(
     }
 }
 
-private val ROUTINE_TILE_HEIGHT = 104.dp
+private val ROUTINE_TILE_SIZE = 116.dp
 
 @Composable
 private fun RoutineRailTile(
     routine: Routine,
-    tileWidth: Dp,
     onTap: () -> Unit,
 ) {
     val colors = SparkTheme.colors
@@ -1008,12 +1034,12 @@ private fun RoutineRailTile(
 
     TactileCard(
         modifier = Modifier
-            .width(tileWidth)
-            .height(ROUTINE_TILE_HEIGHT),
+            .width(ROUTINE_TILE_SIZE)
+            .height(ROUTINE_TILE_SIZE),
         variant = TactileCardVariant.Compact,
         enabled = !isDone,
         onClick = onTap,
-        contentPadding = PaddingValues(10.dp),
+        contentPadding = PaddingValues(11.dp),
         containerColor = containerColor,
         borderColor = borderColor,
         lipColor = lipColor,
@@ -1023,12 +1049,12 @@ private fun RoutineRailTile(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top: compact miniStreak pill
+            // Top: minimal miniStreak pill (no redundant slot tag)
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(radii.pill))
                     .background(colors.surfaceElevated)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -1040,7 +1066,7 @@ private fun RoutineRailTile(
                     text = "${routine.miniStreak}",
                     style = typography.bodySmall.tabular().copy(
                         fontSize = 11.sp,
-                        lineHeight = 13.sp,
+                        lineHeight = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (routine.miniStreak > 0) colors.accentPrimaryGlow else colors.textMuted,
                     ),
@@ -1051,9 +1077,8 @@ private fun RoutineRailTile(
             BasicText(
                 text = routine.title,
                 style = typography.bodyMedium.copy(
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     lineHeight = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
                     color = if (isDone) colors.textSecondary else colors.textPrimary,
                     textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
                 ),
@@ -1066,7 +1091,7 @@ private fun RoutineRailTile(
                 RoutineMode.CHECK -> {
                     Box(
                         modifier = Modifier
-                            .size(26.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
                             .background(if (isDone) colors.semanticMastery else colors.surfaceElevated)
                             .border(
@@ -1077,7 +1102,7 @@ private fun RoutineRailTile(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isDone) {
-                            CheckmarkIcon(tint = colors.bgCanvas, size = 13.dp)
+                            CheckmarkIcon(tint = colors.bgCanvas, size = 14.dp)
                         }
                     }
                 }
@@ -1087,7 +1112,7 @@ private fun RoutineRailTile(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(26.dp)
+                            .height(28.dp)
                             .clip(counterShape)
                             .background(
                                 if (isDone) colors.semanticMastery.copy(alpha = 0.18f)
@@ -1109,7 +1134,6 @@ private fun RoutineRailTile(
                             text = "${routine.currentCount}/${routine.targetCount}",
                             style = typography.bodySmall.tabular().copy(
                                 fontFamily = FontDisplay,
-                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isDone) colors.semanticMastery else colors.accentPrimaryGlow,
                             ),
@@ -1123,7 +1147,6 @@ private fun RoutineRailTile(
 
 @Composable
 private fun AddRoutineRailTile(
-    tileWidth: Dp,
     onClick: () -> Unit,
 ) {
     val colors = SparkTheme.colors
@@ -1131,15 +1154,15 @@ private fun AddRoutineRailTile(
 
     TactileCard(
         modifier = Modifier
-            .width(tileWidth)
-            .height(ROUTINE_TILE_HEIGHT),
+            .width(ROUTINE_TILE_SIZE)
+            .height(ROUTINE_TILE_SIZE),
         variant = TactileCardVariant.Compact,
         onClick = onClick,
         containerColor = colors.surfaceTactile,
         borderColor = CalmCardBorder,
         lipColor = CalmCardLip,
         lipHeight = 3.dp,
-        contentPadding = PaddingValues(11.dp),
+        contentPadding = PaddingValues(12.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -1147,7 +1170,7 @@ private fun AddRoutineRailTile(
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(CalmSectionPillBg),
                 contentAlignment = Alignment.Center,
@@ -1167,7 +1190,7 @@ private fun AddRoutineRailTile(
 }
 
 /**
- * Sleek `64.dp × 104.dp` dashed-border `+` tile at the trailing edge of the Routines rail.
+ * Sleek `68.dp × 116.dp` dashed-border `+` tile at the trailing edge of the Routines rail.
  */
 @Composable
 private fun CompactAddRoutineTile(
@@ -1181,8 +1204,8 @@ private fun CompactAddRoutineTile(
 
     Box(
         modifier = Modifier
-            .width(64.dp)
-            .height(ROUTINE_TILE_HEIGHT)
+            .width(68.dp)
+            .height(ROUTINE_TILE_SIZE)
             .clip(shape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -1211,12 +1234,12 @@ private fun CompactAddRoutineTile(
         }
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(32.dp)
                 .clip(CircleShape)
                 .background(CalmSectionPillBg),
             contentAlignment = Alignment.Center,
         ) {
-            PlusIcon(tint = colors.textSecondary, size = 14.dp)
+            PlusIcon(tint = colors.textSecondary, size = 15.dp)
         }
     }
 }
@@ -1424,8 +1447,6 @@ private fun SwipeToDeleteTaskRow(
     }
 }
 
-private val SignalCardBorder = Color(0xFF2B2E45)
-
 @Composable
 private fun TodayTaskCard(
     task: TodayTask,
@@ -1439,45 +1460,21 @@ private fun TodayTaskCard(
     val isSignal = task.priority == TaskPriority.SIGNAL
 
     if (isSignal) {
-        val showSignalBar = !task.isCompleted
         TactileCard(
             modifier = Modifier.fillMaxWidth(),
             variant = TactileCardVariant.Compact,
             containerColor = colors.surfaceTactile,
-            borderColor = if (task.isCompleted) colors.borderSubtle else SignalCardBorder,
+            borderColor = if (task.isCompleted) colors.borderSubtle else CalmCardBorder,
             lipColor = if (task.isCompleted) colors.borderSubtle else CalmCardLip,
             lipHeight = 3.dp,
-            contentPadding = PaddingValues(
-                start = if (showSignalBar) 10.dp else 14.dp,
-                end = 14.dp,
-                top = 12.dp,
-                bottom = 12.dp,
-            ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
             onClick = onToggle,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showSignalBar) {
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .fillMaxHeight()
-                            .padding(vertical = 2.dp)
-                            .clip(RoundedCornerShape(radii.pill))
-                            .background(colors.accentPrimary),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                }
-                TodayTaskCardInnerContent(
-                    task = task,
-                    isSignal = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            TodayTaskCardInnerContent(
+                task = task,
+                isSignal = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     } else {
         // Quieter, understated flat Noise card surface (no 3D bottom lip)

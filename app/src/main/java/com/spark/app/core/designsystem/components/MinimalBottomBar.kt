@@ -1,8 +1,6 @@
 package com.spark.app.core.designsystem.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,17 +8,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -46,12 +38,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.spark.app.core.designsystem.SparkTheme
-
-private val BottomBarInactiveColor = Color(0xFF7E839E)
 
 enum class SparkNavTab(val label: String) {
     Today("Today"),
@@ -63,8 +51,7 @@ enum class SparkNavTab(val label: String) {
 /**
  * Custom anti-Material 3 bottom navigation bar:
  * 68dp height + navigation bar inset, #0B0B14 background, no top divider/shadow,
- * crisp 10.5sp single-word labels, high-contrast #7E839E inactive / #F5F6FA active icons,
- * and a thin Lavender top indicator line above the active tab (zero M3 pill blobs).
+ * no text labels, no M3 pill indicator, and 4 icon-only destinations with spring scale pop.
  */
 @Composable
 fun MinimalBottomBar(
@@ -95,8 +82,7 @@ fun MinimalBottomBar(
                     tab = tab,
                     selected = isSelected,
                     activeColor = colors.textPrimary,
-                    inactiveColor = BottomBarInactiveColor,
-                    indicatorColor = colors.accentPrimary,
+                    inactiveColor = colors.navIconInactive,
                     canvasColor = colors.bgCanvas,
                     onClick = {
                         feedback.performLightClick(view)
@@ -119,12 +105,10 @@ private fun BottomBarIconItem(
     selected: Boolean,
     activeColor: Color,
     inactiveColor: Color,
-    indicatorColor: Color,
     canvasColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val typography = SparkTheme.typography
     val interactionSource = remember { MutableInteractionSource() }
     val scale = remember { Animatable(1f) }
     var hasInitialized by remember { mutableStateOf(false) }
@@ -147,17 +131,6 @@ private fun BottomBarIconItem(
         }
     }
 
-    val itemColor by animateColorAsState(
-        targetValue = if (selected) activeColor else inactiveColor,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 600f),
-        label = "bottomBarItemColor",
-    )
-    val indicatorProgress by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 550f),
-        label = "bottomBarIndicatorProgress",
-    )
-
     Box(
         modifier = modifier
             .semantics {
@@ -172,50 +145,21 @@ private fun BottomBarIconItem(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Subtle thin Lavender active indicator line cleanly anchored at top of the active tab
-        Box(
+        val iconColor = if (selected) activeColor else inactiveColor
+        Canvas(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .width(20.dp)
-                .height(2.5.dp)
+                .size(26.dp)
                 .graphicsLayer {
-                    alpha = indicatorProgress
-                    scaleX = 0.4f + 0.6f * indicatorProgress
-                }
-                .clip(RoundedCornerShape(999.dp))
-                .background(indicatorColor),
-        )
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                    scaleX = scale.value
+                    scaleY = scale.value
+                },
         ) {
-            Canvas(
-                modifier = Modifier
-                    .size(22.dp)
-                    .graphicsLayer {
-                        scaleX = scale.value
-                        scaleY = scale.value
-                    },
-            ) {
-                when (tab) {
-                    SparkNavTab.Today -> drawTodayIcon(color = itemColor, canvasColor = canvasColor, filled = selected)
-                    SparkNavTab.Study -> drawStudyIcon(color = itemColor, canvasColor = canvasColor, filled = selected)
-                    SparkNavTab.Projects -> drawProjectsIcon(color = itemColor, filled = selected)
-                    SparkNavTab.Progress -> drawProgressIcon(color = itemColor, filled = selected)
-                }
+            when (tab) {
+                SparkNavTab.Today -> drawTodayIcon(color = iconColor, canvasColor = canvasColor, filled = selected)
+                SparkNavTab.Study -> drawStudyIcon(color = iconColor, canvasColor = canvasColor, filled = selected)
+                SparkNavTab.Projects -> drawProjectsIcon(color = iconColor, filled = selected)
+                SparkNavTab.Progress -> drawProgressIcon(color = iconColor, filled = selected)
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            BasicText(
-                text = tab.label,
-                style = typography.bodySmall.copy(
-                    fontSize = 10.5.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = itemColor,
-                ),
-                maxLines = 1,
-            )
         }
     }
 }

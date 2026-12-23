@@ -45,22 +45,23 @@ import com.spark.app.core.designsystem.SparkTheme
 import com.spark.app.core.designsystem.components.PrimaryPillButton
 import com.spark.app.core.designsystem.components.SegmentedOption
 import com.spark.app.core.designsystem.components.SparkBottomSheet
-import com.spark.app.core.designsystem.components.SparkDarkTextField
 import com.spark.app.core.designsystem.components.SparkMattePillSelector
+import com.spark.app.core.designsystem.components.SparkUnderlineTextField
 import com.spark.app.core.designsystem.tabular
 import com.spark.app.domain.model.Routine
 import com.spark.app.domain.model.RoutineMode
 import com.spark.app.domain.model.RoutineSlot
 
 private val RoutineRowBorder = Color(0xFF222436)
+private val CalmRemovePillBg = Color(0xFF1C1D2E)
 private val StepperSurfaceBg = Color(0xFF171826)
 
 /**
  * Knowunity-grade Daily Routine Manager & Quick-Composer bottom sheet.
  *
- * Uses a soft-red trash icon button with inline 2-tap `Trash` → `Confirm` confirmation directly on
- * each routine row (and editor footer) — zero nested `SparkConfirmSheet`, guaranteeing subsequent
- * sheet and tile taps remain 100% responsive after any deletion.
+ * Uses a quiet inline 2-tap `Remove` → `Confirm` button directly on each routine row (and editor
+ * footer) — zero nested `SparkConfirmSheet`, guaranteeing subsequent sheet and tile taps remain
+ * 100% responsive after any deletion.
  */
 @Composable
 fun RoutineManagerSheet(
@@ -216,16 +217,16 @@ private fun RoutineManagerListBody(
                 val isConfirming = confirmingDeleteId == routine.id
                 val rowShape = RoundedCornerShape(radii.compactCard)
                 val pillShape = RoundedCornerShape(radii.pill)
-                val slotBadgeShape = RoundedCornerShape(11.dp)
 
-                val deleteActionBg by animateColorAsState(
-                    targetValue = if (isConfirming) {
-                        colors.semanticDanger
-                    } else {
-                        colors.semanticDanger.copy(alpha = 0.12f)
-                    },
+                val buttonBg by animateColorAsState(
+                    targetValue = if (isConfirming) colors.semanticDanger else CalmRemovePillBg,
                     animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
-                    label = "routineDeleteBg",
+                    label = "routineRemoveBg",
+                )
+                val buttonTextColor by animateColorAsState(
+                    targetValue = if (isConfirming) colors.textPrimary else colors.textSecondary,
+                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 520f),
+                    label = "routineRemoveText",
                 )
 
                 Row(
@@ -243,23 +244,13 @@ private fun RoutineManagerListBody(
                             confirmingDeleteId = null
                             onStartEdit(routine)
                         }
-                        .padding(start = 12.dp, end = 10.dp, top = 11.dp, bottom = 11.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Distinct slot icon: Sunrise (Morning), Sun (Day), Crescent Moon (Night)
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(slotBadgeShape)
-                            .background(StepperSurfaceBg),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        RoutineSlotIcon(
-                            slot = routine.slot,
-                            tint = colors.accentPrimaryGlow,
-                            size = 18.dp,
-                        )
-                    }
+                    ClockIcon(
+                        tint = colors.textMuted,
+                        size = 18.dp,
+                    )
 
                     Spacer(modifier = Modifier.width(12.dp))
 
@@ -290,66 +281,39 @@ private fun RoutineManagerListBody(
                         )
                     }
 
-                    if (!isConfirming) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        ChevronRightIcon(
-                            tint = colors.textMuted,
-                            size = 14.dp,
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(10.dp))
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    // Soft-red trash icon button -> inline 2-tap Confirm pill (zero nested sheet)
-                    if (isConfirming) {
-                        Box(
-                            modifier = Modifier
-                                .height(36.dp)
-                                .clip(pillShape)
-                                .background(deleteActionBg)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                ) {
-                                    feedback.performLightClick(view)
+                    // Quiet inline 2-tap Remove -> Confirm pill
+                    Box(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(pillShape)
+                            .background(buttonBg)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                            ) {
+                                feedback.performLightClick(view)
+                                if (isConfirming) {
                                     confirmingDeleteId = null
                                     onDelete(routine.id)
-                                }
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BasicText(
-                                text = "Confirm",
-                                style = typography.bodySmall.copy(
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.textPrimary,
-                                ),
-                                maxLines = 1,
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(deleteActionBg)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                ) {
-                                    feedback.performLightClick(view)
+                                } else {
                                     confirmingDeleteId = routine.id
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            TrashIcon(
-                                tint = colors.semanticDanger.copy(alpha = 0.88f),
-                                size = 16.dp,
-                            )
-                        }
+                                }
+                            }
+                            .padding(horizontal = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = if (isConfirming) "Confirm" else "Remove",
+                            style = typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                fontWeight = if (isConfirming) FontWeight.Bold else FontWeight.SemiBold,
+                                color = buttonTextColor,
+                            ),
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -377,24 +341,22 @@ private fun RoutineEditorFormBody(
         }
     }
 
-    // 1. Rounded dark title input
-    SparkDarkTextField(
+    // 1. Borderless bottom-underlined title input
+    SparkUnderlineTextField(
         value = editor.title,
         onValueChange = onTitleChange,
         placeholder = "Routine name (e.g. Drink water)",
-        containerColor = StepperSurfaceBg,
-        unfocusedBorderColor = colors.borderTactile,
         onDone = { if (editor.canSave) onSave() },
     )
 
-    // 2. Matte 3-pill Morning / Day / Night selector (active = Lavender tint + border)
+    // 2. Borderless matte 3-pill Morning / Day / Night selector (active = crisp white)
     SparkMattePillSelector(
         options = slotOptions,
         selected = editor.slot,
         onSelected = onSlotSelected,
     )
 
-    // 3. Matte 2-card Check / Counter mode selector (active = Lavender tint + border)
+    // 3. Borderless matte 2-card Check / Counter mode selector (active = crisp white)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
